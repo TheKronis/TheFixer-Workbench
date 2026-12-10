@@ -1,0 +1,8 @@
+{
+  "id": "sparechange",
+  "name": "Spare Change",
+  "version": "1.0.0",
+  "author": "Workbench examples",
+  "description": "Check your pockets once a day for a few forgotten coins. The diary keeps a running total. An example mod for Workbench.",
+  "game_version": ">=0.3.6"
+}

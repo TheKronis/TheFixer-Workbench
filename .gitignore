@@ -1,0 +1,6 @@
+*.rpyc
+*.rpymc
+*.wbdisabled
+*.zip
+__pycache__/
+workbench_log.txt

@@ -1,0 +1,11 @@
+{
+  "id": "mymod",
+  "name": "My Mod",
+  "version": "0.1.0",
+  "author": "Your Name",
+  "description": "One or two sentences about what your mod adds. Players see this in the Mods screen.",
+  "url": "",
+  "game_version": ">=0.3.6",
+  "requires": [],
+  "conflicts": []
+}

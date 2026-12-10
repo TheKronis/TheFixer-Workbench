@@ -1,0 +1,399 @@
+# API reference
+
+Everything lives in the `workbench` namespace. Call it from an `init python` block; `init 100 python:` is a good default.
+
+**Every hook fails soft.** If what it hooks into doesn't exist (a game update renamed it), that one hook switches itself off, the reason goes to `workbench_log.txt`, and the Mods screen shows it. The rest of your mod keeps working.
+
+**Hooks are applied last.** Workbench collects them and applies them at the very end of startup, so your hook lands on the final version of whatever it hooks into, even if another mod replaced it.
+
+Contents: [Helpers](#helpers) · [Content](#content) · [Screens](#screens) · [Story](#story) · [Functions](#functions) · [Saves and lifecycle](#saves-and-lifecycle) · [Developer tools](#developer-tools) · [mod.json](#modjson)
+
+---
+
+## Helpers
+
+The things most mods need, in one line each. Workbench draws them in the game's own style.
+
+### `workbench.action_button(icon, tooltip, action, show=None, enabled=None)`
+
+A button in the action bar at the bottom of the travel screen, next to the game's own.
+
+```renpy
+init 100 python:
+    def mymod_rest():
+        player.add_money(-2)
+        show_notif_popup("A cheap coffee.")
+
+    workbench.action_button("images/coffee.png", "Buy a coffee", mymod_rest,
+                            show=lambda: loc_cur == loc_commercial,
+                            enabled=lambda: not store.mymod_had_coffee)
+```
+
+- `icon`: 57×57 px, just the white symbol on a transparent background. Workbench draws the game's dark circle behind it, so don't add one yourself. A path relative to your mod folder, or an image name.
+- `tooltip`: the text shown on hover.
+- `action`: a function to call, a label name to jump to (`"mymod_scene"`), or any Ren'Py action.
+- `show`: a function; the button only appears when it returns `True`.
+- `enabled`: a function; when it returns `False` the button is dimmed and can't be clicked.
+
+### Drawers: `workbench.drawer_add(drawer, icon, tooltip, action, show=None, enabled=None)`
+
+Some of the game's action buttons have a drawer: the little arrow tab on top that opens a column of extra buttons. The hourglass has smoke/drink/eat, the bed has nap, and **every NPC's talk button** has its interactions. `drawer_add` puts your button in one of them:
+
+```renpy
+init 100 python:
+    workbench.drawer_add("npc_robin", "images/gift.png", "Give Robin a gift", "mymod_robin_gift",
+                         show=lambda: inv.qty(item_mymod_gift))
+    workbench.drawer_add("loiter", "images/phone.png", "Scroll on your phone", mymod_scroll)
+```
+
+- `drawer`: `"loiter"` (the hourglass), `"bed"`, `"mirror"`, `"shower"`, `"passout"`, `"perversions"`, `"scav"`, an NPC like `"npc_robin"`, `"npc_dani"`, `"npc_anabel"`... `workbench.list_drawers()` lists all of them.
+- The rest works like `action_button`.
+
+If the game itself has nothing in that drawer right now, the arrow tab still appears when your button is shown.
+
+**Your own drawer:** `action_button` returns your button; add items to it and it gets the game's arrow tab. It stays open at the location where the player opened it, like the game's.
+
+```renpy
+init 100 python:
+    coffee = workbench.action_button("images/cup.png", "Buy a coffee", mymod_coffee)
+    coffee.drawer_add("images/sugar.png", "Coffee with sugar", mymod_coffee_sugar)
+    coffee.drawer_add("images/cake.png", "Coffee and cake", mymod_coffee_cake)
+```
+
+### `workbench.diary_stat(title, value, show=None)`
+
+A line on the diary's Stats page. Every mod's lines are stacked in one list, so they never overlap.
+
+```renpy
+default mymod_total = 0
+
+init 100 python:
+    workbench.diary_stat("Coffees bought", "[mymod_total]")
+    workbench.diary_stat("Caffeine level", lambda: "%d%%" % mymod_caffeine())
+```
+
+`value` is a string with `[variables]`, or a function returning the text.
+
+### `workbench.on_minute(fn)` · `on_hour(fn)` · `on_day(fn)`
+
+Code that runs as game time passes.
+
+```renpy
+init 100 python:
+    def mymod_hour(hour):
+        if hour == 6:
+            store.mymod_had_coffee = False
+
+    workbench.on_hour(mymod_hour)
+```
+
+- `on_minute(fn)`: `fn(minutes)` every time time passes. `minutes` is how much: a 4-hour wait is one call with `240`.
+- `on_hour(fn)`: `fn(hour)` once for **every** hour that passes (0-23), also when the player sleeps or waits through several.
+- `on_day(fn)`: `fn(day)` once for **every** new day, also when days are skipped. `day` matches the game's `t.day`.
+
+Use these instead of wrapping `game_tick` and working out yourself whether an hour or day passed.
+
+### `workbench.setting(key, label, default, choices=None, minimum=None, maximum=None, step=1, description="")`
+
+An option players change in the Mods screen, under your mod. Stored in persistent data, so it's the same in every save.
+
+```renpy
+init 100 python:
+    MYMOD_PRICE = workbench.setting("price", "Coffee price", 2, minimum=1, maximum=10)
+    MYMOD_SOUND = workbench.setting("sound", "Play sounds", True)
+    MYMOD_MODE  = workbench.setting("mode", "Difficulty", "Normal", choices=["Easy", "Normal", "Hard"])
+
+    def mymod_buy():
+        player.add_money(-MYMOD_PRICE.value)
+        if MYMOD_SOUND:
+            show_notif_popup("Ka-ching.")
+```
+
+The control comes from `default`: `True`/`False` is an on/off box, a number gets `-` / `+` buttons (limited by `minimum`, `maximum`, `step`), and `choices` makes a value you click through. Read it with `.value`; a setting also works directly in an `if`.
+
+---
+
+## Content
+
+New things for the game's world: items, shop stock, perks, places and random events. Workbench creates them in the player's save (also in saves made before your mod was installed) and takes them out again when the player switches your mod off, so you don't have to write cleanup code for them.
+
+Give every id your mod's prefix. In game code the object is available as `store.<id>`, or `workbench.get("<id>")`.
+
+### `workbench.item(id, name, desc, icon, value=100, type="item", stackable=False, **kwargs)`
+
+A new item.
+
+```renpy
+init 100 python:
+    workbench.item("mymod_cookie", "Cookie", "A home-made cookie. Still warm.",
+                   "images/cookie.png", value=3, type="consumable", stackable=True)
+
+label mymod_cookie_action:
+    $ inv.take(mymod_cookie)
+    "You eat the cookie. Delicious."
+    jump travel
+```
+
+- `icon`: the item's picture, path relative to your mod folder.
+- `value`: the price in shops.
+- `type`: `"item"`, `"consumable"`, `"junk"`... as in the game.
+- When the player uses the item from the inventory, the label `<id>_action` runs, if you define one.
+- Other keyword arguments go straight to the game's `Item` class.
+
+Give one to the player with `inv.add(mymod_cookie)`; check with `inv.qty(mymod_cookie)`.
+
+### `workbench.shop_add(shop, item_id, amount=1)`
+
+Puts an item on sale in one of the game's shops.
+
+```renpy
+init 100 python:
+    workbench.shop_add("shop_milk", "mymod_cookie", 3)
+```
+
+`workbench.list_shops()` in the console lists the shops. Works with the game's items too, not only your own.
+
+### `workbench.perk(id, name, desc, icon, **kwargs)`
+
+A new perk. Keyword arguments go to the game's `PerkClass` (`desire_add=...`, `mood_multi=...` and so on).
+
+```renpy
+init 100 python:
+    workbench.perk("mymod_sugar_rush", "Sugar rush", "Too many cookies.", "images/perk_sugar.png")
+
+label mymod_cookie_action:
+    $ inv.take(mymod_cookie)
+    $ player.add_perk(mymod_sugar_rush)
+    jump travel
+```
+
+Check it with `player.has_perk(mymod_sugar_rush)`; take it away with `player.remove_perk(mymod_sugar_rush)`.
+
+### `workbench.location(id, name, district, entry, background, tile=None, outside=True, population=1, **kwargs)`
+
+A new place the player can walk to.
+
+```renpy
+init 100 python:
+    workbench.location("mymod_cafe", "Cafe", "dis_commercial", "loc_commercial",
+                       "images/cafe_bg.png", tile="images/cafe_tile.png",
+                       outside=False, population=2)
+
+    workbench.action_button("images/coffee.png", "Order a coffee", mymod_coffee,
+                            show=lambda: workbench.at("mymod_cafe"))
+
+label mymod_cafe_visit:
+    "A small cafe that smells of burnt beans."
+    jump travel
+```
+
+- `name`: the name on its travel tile.
+- `district`: the district it belongs to, e.g. `"dis_commercial"`, `"dis_residential"`.
+- `entry`: the game location (or a list of them) whose travel screen shows a tile to your place. At your place, tiles lead back there.
+- `background`: a 1920×1080 picture shown while the player is there.
+- `tile`: a 140×79 picture for the travel tile.
+- `outside`, `population` (0 = private, 1 = quiet, 2 = busy) and other keyword arguments go to the game's `Location` class.
+- The label `<id>_visit` plays the first time the player arrives, if you define one.
+- `workbench.at("mymod_cafe")` is `True` while the player is there. Use it as the `show=` of your buttons.
+
+If the player switches your mod off while standing in your place, Workbench moves them back to the first `entry` location.
+
+### `workbench.random_event(label, weight, picker="generic")`
+
+Adds your label to the game's random events, the ones that sometimes happen when the player arrives somewhere.
+
+```renpy
+init 100 python:
+    workbench.random_event("mymod_lost_wallet", 100)
+    workbench.random_event("mymod_school_prank", lambda: 200 if store.mymod_pranks_on else 0, picker="school")
+
+label mymod_lost_wallet:
+    "You find a wallet on the pavement."
+    $ player.add_money(10)
+    jump travel
+```
+
+- `weight`: how likely it is, a number or a function returning one (0 = can't happen now). For scale: "nothing happens" is 1000, most of the game's events are 50 to 500.
+- `picker`: where it can happen. `"generic"` is any place with people around; there are also `"school"`, `"home"`, `"haven"`, `"bus"`... `workbench.list_event_pickers()` lists all of them.
+- The game jumps to your label like to its own events, so end it with `jump travel`.
+
+---
+
+## Screens
+
+### `workbench.screen_add(screen, use, after=None, before=None, anchor=None, args=None, fallback="end")`
+
+Adds `use <your screen>` inside a game screen, without copying it.
+
+```renpy
+init 100 python:
+    workbench.screen_add(anchor="travel_locations", use="mymod_tile")
+
+screen mymod_tile():
+    textbutton "Secret place" action Jump("mymod_secret")
+```
+
+- `anchor`: a named spot from [Anchors](anchors.md). Prefer this; anchors are kept up to date when the game changes.
+- `screen` + `after` / `before`: a spot by hand. The name of a screen the target screen `use`s (`after="qlog_stats"`), or `dict(keyword=("auto", "patreon_%s"))` to match an element by one of its properties. `workbench.dump_screen()` shows you both.
+- `args`: Python expressions (as strings) passed to your screen: `args=["loc_cur"]`.
+- `fallback`: if the spot isn't found, `"end"` adds your screen at the end of the target screen, `"skip"` adds nothing. Either way it's logged.
+
+Your screen is inserted where the spot is, so it inherits the layout: inside an `hbox`, your buttons line up with the game's. Several mods can add to the same spot.
+
+### `workbench.screen_replace(screen, spot, use, anchor=None, args=None)`
+
+Swaps one element of a game screen for your own screen. The rest of the screen stays the game's.
+
+```renpy
+init 100 python:
+    workbench.screen_replace("travel_screen", "travel_worldmap_but", "mymod_bus_button")
+```
+
+`spot` is the same as `after=` above. If two mods replace the same element, both are warned and the last one wins.
+
+### `workbench.screen_hide(screen, spot, anchor=None)`
+
+Hides one element of a game screen.
+
+---
+
+## Story
+
+### `workbench.call_at_label(label, target)`
+
+When the game reaches `label`, your label `target` plays first, then the game continues with its own. `target` must end with `return`.
+
+### `workbench.call_after_line(text, target, file=None, nth=None)`
+
+Calls your label `target` right after the line of dialogue containing `text`. Find lines with `workbench.find_line()`. If several lines match, the first is used and a note is logged; narrow it with `file=` or `nth=`. Only the game's own lines are searched. Doesn't apply when the player uses a translation.
+
+### `workbench.menu_add(near, caption, jump=None, call=None, condition="True", before=None, after=None, args=None, file=None)`
+
+Adds a choice to one of the game's story menus.
+
+```renpy
+init 100 python:
+    workbench.menu_add("Travel to the lake", "Travel to the docks",
+                       jump="mymod_docks", condition="mymod_docks_found",
+                       before="Never mind")
+```
+
+- `near`: text from any choice of that menu, to find it. `workbench.find_menu()` lists menus and their choices.
+- `jump` a label, or `call` a label (your label ends with `return` and the story continues after the menu).
+- `condition`: a Python expression; the choice only shows when it's true.
+- `before` / `after`: text of an existing choice to put yours next to. Default: the end.
+- `args`: a dict of extra values for a custom menu screen (see `menu_screen`).
+
+Several mods can add to the same menu.
+
+### `workbench.menu_edit(near, choice, caption=None, condition=None, hide=False, args=None, file=None)`
+
+Changes an existing choice: its text, its condition, or hides it.
+
+```renpy
+init 100 python:
+    workbench.menu_edit("Travel to the lake", "Travel to the lake", caption="Go swimming at the lake")
+    workbench.menu_edit("Travel to the lake", "Travel to the checkpoint", hide=True)
+```
+
+### `workbench.menu_screen(near, screen, **kwargs)`
+
+Draws a story menu with your own screen instead of the plain choice buttons. Your screen receives `items` like the game's `choice` screen (each with `.caption`, `.action`, `.kwargs`), plus the keyword arguments given here. The game's logic for each choice stays the game's.
+
+### `workbench.override_label(label, replacement)`
+
+Every jump and call to `label` goes to `replacement` instead. This replaces a whole scene; prefer `call_at_label` or `call_after_line` when you can. If two mods override the same label, both are warned.
+
+### `workbench.on_label(fn)`
+
+`fn(label_name, abnormal)` runs whenever any label is reached. Use this instead of setting `config.label_callback`: the game uses that callback too.
+
+---
+
+## Functions
+
+### `workbench.wrap(target, fn)`
+
+Wraps a game function or method. `fn(original, *args, **kwargs)` runs instead; call `original` to run the game's version.
+
+```renpy
+init 100 python:
+    def mymod_tick(original, *args, **kwargs):
+        result = original(*args, **kwargs)
+        mymod_after_tick()
+        return result
+
+    workbench.wrap("game_tick", mymod_tick)
+```
+
+- `target`: a name in the game's store (`"game_tick"`), or `"Class.method"` (`"Clothes.inappropriate_check"`). For methods, `self` comes after `original`: `def fn(original, self, ...)`.
+- Several mods can wrap the same function; each one's `original` is the previous wrapper, so all of them run.
+- Change the arguments or the return value to change behaviour. Only skip calling `original` when you really mean to replace the game's code, because the wrappers of mods before yours are skipped too.
+
+---
+
+## Saves and lifecycle
+
+### `workbench.on_load(fn)`
+
+`fn()` runs after a save is loaded. Fix up saves from older versions of your mod here. Errors are logged and never stop the save loading.
+
+### `workbench.on_start(fn)`
+
+`fn()` runs when a new game starts.
+
+### `workbench.on_disable(fn)`
+
+`fn()` runs when the player switches your mod off in the Mods screen while a game is loaded, before the scripts reload. Remove what your mod put into the save. See [Save safety](save-safety.md).
+
+### When your mod crashes
+
+When an error happens, Workbench reads the traceback and shows a panel on the game's error screen naming the mod it comes from, with a button that switches that mod off and reloads. Players can get back into their game, and they know whose mod to report. Keep your code in your own mod folder and it will be named correctly.
+
+### Files and logging
+
+- `workbench.here()`: your mod's folder relative to `game/`, e.g. `"mods/My Mod/"`. Use it for file paths instead of hardcoding the folder name.
+- `workbench.log(message)`: a line in `workbench_log.txt`, tagged with your mod.
+
+---
+
+## Developer tools
+
+The game ships with developer mode on, so **Shift+O** opens Ren'Py's console in the game. Type these there; the results are also written to `workbench_log.txt`.
+
+| | |
+|---|---|
+| `workbench.dump_screen("travel_screen")` | The structure of a screen: every `use` spot and button, so you can pick `after=` / `before=` / `spot=` values. Shows which file (game or mod) the screen comes from. |
+| `workbench.find_line("words")` | Dialogue lines containing the words, with file and line. For `call_after_line`. |
+| `workbench.find_menu("words")` | Story menus with a matching choice, with all their choices. For `menu_add` / `menu_edit`. |
+| `workbench.list_anchors()` | Every named anchor and where it points. |
+| `workbench.list_drawers()` | Every game button with a drawer, for `drawer_add`. |
+| `workbench.list_shops()` | The game's shops, for `shop_add`. |
+| `workbench.list_event_pickers()` | The places random events are picked for, for `random_event`. |
+| `workbench.mods` | Every mod found: `name`, `version`, `enabled`, `hooks`, `warnings`. |
+
+**Shift+R** reloads all scripts, so you can edit your mod and see the change without restarting.
+
+---
+
+## mod.json
+
+Put a `mod.json` in your mod's folder. Without it your mod still works; it just shows up in the Mods screen with its folder name and no details.
+
+```json
+{
+  "id": "mymod",
+  "name": "My Mod",
+  "version": "1.0.0",
+  "author": "Your Name",
+  "description": "What it adds, in a sentence or two.",
+  "url": "https://where-players-find-updates",
+  "game_version": ">=0.3.6",
+  "requires": ["othermod"],
+  "conflicts": ["incompatiblemod"]
+}
+```
+
+- `id`: short, lowercase, no spaces. Also your naming prefix.
+- `game_version`: conditions, comma separated: `">=0.3.6"`, `">=0.3.6, <0.4"`. A mismatch shows a warning; the mod still loads.
+- `requires` / `conflicts`: other mods' `id`s, shown as warnings in the Mods screen.
