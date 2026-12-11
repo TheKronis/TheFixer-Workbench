@@ -48,11 +48,29 @@ A good pattern for new locations: create the location on the first visit, and re
 
 ## What Workbench does for you
 
-- Every save remembers which mods were active. Loading a save made with a mod that's now off shows a warning to the player and in the Mods screen.
+- Every save remembers which mods were active. Loading a save made with a mod that's now off shows a notice naming it.
 - `on_load` errors are caught and logged instead of breaking the load.
+
+### When a player deletes your mod's folder
+
+Switching a mod off in the Mods screen runs its cleanup. Deleting the folder doesn't: your code is gone, and old saves still point at it. Workbench catches what it can when such a save loads:
+
+| In the save | Without Workbench | With Workbench |
+|---|---|---|
+| Objects of a class your mod defined (`class MyThing`) or references to your functions | The save can't be loaded at all | Loads; those objects become empty stand-ins that keep their data and can be saved again. Reinstall the mod and they're real objects again. |
+| Items, perks, places, quests made with Workbench's helpers | Broken icons, a blank room | Taken out of inventories, shops, perks, districts and the quest log |
+| The player standing in your place | A blank room | Moved back to where they came from (also for places from mods that don't use Workbench) |
+| The player saved in the middle of your scene | Ren'Py rolls back to the last line that still exists | Same; anything that then jumps to one of your labels goes back to the map |
+| A screen your mod was showing | Stays in the save | Hidden |
+| Your `default` variables | Stay in the save, unused | Same (harmless) |
+
+The player sees one notice: *This save used mods that are off now: ...*. The details go to `workbench_log.txt`.
+
+What this means for you: prefer the game's own classes and Workbench's helpers over your own classes for things that go into the game's lists. A stand-in keeps the data, but it does nothing, so game code that calls a method on it would still fail.
 
 ## Test this before releasing
 
 1. Load a save made **without** your mod. Use the mod.
 2. Save. Switch the mod off in the Mods screen. Load that save.
 3. Switch it back on and load again.
+4. Save with your mod in use (ideally standing in your place, with your items). Quit, **move your mod's folder out of `game/mods`**, start the game and load that save.

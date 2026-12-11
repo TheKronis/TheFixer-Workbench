@@ -27,6 +27,7 @@ Install other mods into `game/mods/<ModName>/` (older mods that go straight into
 - **Click a mod** to see its version, author, description and *what it changes*: which game screens it replaces, which functions it wraps, which images it swaps. This works for older mods without Workbench support too.
 - **Ali**, the game's own mechanic, tells you when something needs a look: two mods replacing the same screen, a mod built for another game version, a missing requirement.
 - **When a mod crashes**, the error screen names the mod it came from, with a button to switch it off and reload.
+- **Deleted a mod?** Saves made with it still load. Its things are taken out of the save, and you're moved back if you were standing somewhere it added.
 - Problems are also written to `workbench_log.txt` next to the game's `.exe`. Include it when you report a bug to a mod author.
 
 ## Start modding

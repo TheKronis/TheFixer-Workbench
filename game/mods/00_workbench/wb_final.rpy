@@ -13,6 +13,7 @@ init 9999 python in workbench:
 
     check_mods()
     _startup_game_check()
+    _remember_mod_labels()
     build_report()
     log(u"Ready: %d mod(s) found, %d hook(s) installed." % (
         len([m for m in mods.values() if not m.core]), len(_pending)))

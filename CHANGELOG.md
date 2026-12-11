@@ -2,6 +2,7 @@
 
 ## 0.4.0-beta
 
+- Saves survive a deleted mod: a save made with a mod whose folder is now gone loads instead of failing (the mod's own classes become stand-ins that keep their data), the player is moved out of places that no longer exist, the mod's screens are hidden, and jumps to its labels go back to the map. Re-saving and reinstalling the mod both work.
 - Quests: `quest` adds a quest to the diary's quest log, with objectives that tick off one by one; `quest_start`, `quest_next`, `quest_complete`, `quest_step`, `quest_active`, `quest_done`. Removed cleanly when the mod is switched off.
 - `check_game()` lists every screen, class, label and image Workbench relies on and which are missing; runs by itself when the game version changes.
 - New example mod: Coffee Run (place, item, shop, perk, quest, random event).

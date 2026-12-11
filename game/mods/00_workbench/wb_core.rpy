@@ -862,7 +862,8 @@ init -1000 python in workbench:
             if mid not in now:
                 missing_from_save.append(mid)
         if missing_from_save:
-            names = u", ".join(_u(mods[mid].name) if mid in mods else _u(mid) for mid in missing_from_save)
+            known = getattr(store.persistent, "workbench_mod_names", None) or {}
+            names = u", ".join(_u(mods[mid].name) if mid in mods else _u(known.get(mid, mid)) for mid in missing_from_save)
             log(u"This save was made with mods that are not active now: %s" % names)
             try:
                 renpy.exports.notify(u"This save used mods that are off now: %s" % names)

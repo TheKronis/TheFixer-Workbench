@@ -297,6 +297,10 @@ init -1000 python in workbench:
                 warn(info["mod"], u"location '%s': there is no district '%s' in this game version." % (oid, info["district"]))
             return
         loc.district = _home_district(dis, info)
+        # Kept in the save, so the way out is known even after the mod is deleted.
+        if getattr(store, "workbench_save_places", None) is None:
+            store.workbench_save_places = {}
+        store.workbench_save_places[oid] = list(info["entry"])
         targets = [dis] + [d for d in _districts() if dis in (getattr(d, "sub_districts", None) or [])]
         for d in targets:
             if oid not in d._locs:
@@ -308,11 +312,15 @@ init -1000 python in workbench:
             while oid in d._locs:
                 d._locs.remove(oid)
         info = _locations.get(oid) or {}
+        saved = (getattr(store, "workbench_save_places", None) or {})
         back = None
-        for e in info.get("entry", []):
+        for e in list(info.get("entry", [])) + list(saved.get(oid, [])):
             back = getattr(store, e, None)
             if back is not None:
                 break
+        if back is None and obj is not None:
+            back = _fallback_place(obj)
+        saved.pop(oid, None)
         if obj is not None and back is not None:
             for var in ("loc_cur", "loc_from", "loc_fromfrom", "loc_want"):
                 if getattr(store, var, None) is obj:
@@ -459,3 +467,4 @@ screen workbench_location_tiles():
 
 
 default workbench_save_objects = None
+default workbench_save_places = None
