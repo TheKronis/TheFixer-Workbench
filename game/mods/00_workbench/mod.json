@@ -1,7 +1,7 @@
 {
   "id": "workbench",
   "name": "Workbench",
-  "version": "0.3.0-beta",
+  "version": "0.4.0-beta",
   "author": "Kronis",
   "description": "Mod loader and modding SDK for The Fixer. Lets mods hook into the game without copying its screens, and shows you what every mod changes."
 }

@@ -1,0 +1,8 @@
+{
+  "id": "coffeerun",
+  "name": "Coffee Run",
+  "version": "1.0.0",
+  "author": "Workbench examples",
+  "description": "A new corner café off the commercial district, takeaway coffee, a caffeine buzz, and a small quest to become a regular. An example mod for Workbench.",
+  "game_version": ">=0.3.6"
+}

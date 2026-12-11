@@ -17,6 +17,7 @@
 #   workbench.shop_add(shop, item_id, amount)     put an item on sale
 #   workbench.perk(id, name, desc, icon, ...)     a new perk
 #   workbench.location(id, name, district, entry, background, ...)   a new place
+#   workbench.quest(id, title, description, steps, ...)   a new quest
 #   workbench.get(id)                             the item/perk object (or None)
 
 init -1000 python in workbench:
@@ -81,6 +82,147 @@ init -1000 python in workbench:
         Inv = getattr(store, "Inventory", None)
         return sorted(k for k, v in vars(store).items() if Inv is not None and isinstance(v, Inv) and k.startswith(("shop_", "stall_")))
 
+    # -- quests ----------------------------------------------------------------
+    #
+    # The game's quests live in its quest log (`log`, a Questlog): a Quest has
+    # goals, and stages that each switch one goal on, in order. The game also
+    # keeps a QuestClass object per quest (store.quest_scav...) with `.active`.
+    # workbench.quest builds both the way the game does, so a mod quest shows in
+    # the diary like the game's own.
+
+    _quests = {}           # id -> dict(mod, steps)
+    QUEST_TABS = {"jobs": "Jobs", "tasks": "Misc", "misc": "Misc", "missions": "Institute", "institute": "Institute"}
+
+    def quest(id, title, description, steps, tab="tasks", image=None):
+        """A new quest in the diary.
+        steps:  the objectives in order, as text; or (step_id, text) pairs if
+                you want to name them. Default step ids are <id>_1, <id>_2...
+        tab:    "tasks" (the default), "jobs" or "missions"
+        image:  a 500x1080 picture shown next to the quest in the diary, like
+                the game's character art (optional)
+        Start it with quest_start(id), move on with quest_next(id)."""
+        mod = _caller_mod()
+        steps = [(s if isinstance(s, (tuple, list)) else (u"%s_%d" % (id, n + 1), s)) for n, s in enumerate(steps)]
+        tabname = QUEST_TABS.get(_u(tab).lower(), tab)
+        if not steps:
+            warn(mod, u"quest '%s' has no steps." % id)
+            return
+        def factory():
+            # Built like the game's own quests: one goal per step, and one
+            # stage per goal that switches it on (the Quest numbers and chains
+            # the stages). QuestClass.quest_name can't be used: it passes its
+            # lists to Quest one place off.
+            qc = store.QuestClass()
+            qc.questname, qc.questdesc, qc.faction = title, description, tabname
+            goals = [store.Goal(sid, text) for sid, text in steps]
+            stages = [store.Stage(sid) for sid, _ in steps]
+            # The quest log names quests by their id and shows the id as the
+            # heading, so (like the game) the log id is the title; Workbench
+            # finds the quest through store.<id>.quest instead.
+            ql = getattr(store, "quests", None) or []
+            if any(getattr(x, "_id", None) == title for x in ql):
+                warn(mod, u"quest '%s': the game already has a quest called \"%s\"; give yours another title." % (id, _u(title)))
+            q = store.Quest(title, description, tabname, qc, goals, stages, id=title,
+                            image=(id if image is not None else None))
+            qc.quest = q
+            if isinstance(getattr(store, "quests", None), list):
+                store.quests.append(q)
+            store.log.addquest(q)
+            return qc
+        if image is not None:
+            try:   # the diary shows the picture called diary_quest_<image>
+                renpy.exports.image("diary_quest_" + id, _resolve_path(mod, image))
+            except Exception:
+                warn(mod, u"quest '%s': could not use the picture '%s'." % (id, _u(image)))
+        _register_object(mod, id, "quest", factory, None)
+        _quests[id] = dict(mod=mod, steps=[sid for sid, _ in steps])
+        if mod is not None:
+            mod.hooks.append(u"adds the quest \"%s\"" % _u(title))
+        return id
+
+    def _quest(id):
+        qc = getattr(store, id, None)
+        q = getattr(qc, "quest", None)
+        if q is None:
+            raise Exception(u"workbench: no quest '%s' in this save. Is the mod that adds it on?" % id)
+        return qc, q
+
+    def quest_start(id, notify=True):
+        """Show the quest in the diary at its first step."""
+        _ensure_objects()
+        qc, q = _quest(id)
+        if qc.active:
+            return
+        popup = store.show_notif_popup
+        if not notify:
+            store.show_notif_popup = lambda *a, **k: None
+        try:
+            store.log.assign(q._id)
+        finally:
+            store.show_notif_popup = popup
+
+    def quest_next(id):
+        """The current step is done: move to the next one, or complete the
+        quest after the last step."""
+        qc, q = _quest(id)
+        if not qc.active:
+            quest_start(id)
+            return
+        if qc.active != 1:
+            return
+        st = q.stage()
+        if st is None:
+            return
+        store.log.markdone(st.triggers(), q)
+
+    def quest_complete(id):
+        """Complete the quest now, whatever step it's at."""
+        qc, q = _quest(id)
+        if not qc.active:
+            quest_start(id, notify=False)
+        if qc.active == 1:
+            store.log.complete_quest(quest=q)
+
+    def quest_step(id):
+        """The id of the step the quest is at: None before it starts,
+        "done" once completed."""
+        qc = getattr(store, id, None)
+        if qc is None or not getattr(qc, "active", 0):
+            return None
+        if qc.active == 2:
+            return "done"
+        st = qc.quest.stage()
+        return st.triggers() if st is not None else None
+
+    def quest_active(id):
+        """True while the quest is started and not completed."""
+        qc = getattr(store, id, None)
+        return getattr(qc, "active", 0) == 1
+
+    def quest_done(id):
+        qc = getattr(store, id, None)
+        return getattr(qc, "active", 0) == 2
+
+    def _unlink_quest(qc):
+        q = getattr(qc, "quest", None)
+        lg = getattr(store, "log", None)
+        if q is None or lg is None:
+            return
+        for tab, lst in list(lg._quests.items()):
+            while q in lst:
+                lst.remove(q)
+        ql = getattr(store, "quests", None)
+        if isinstance(ql, list):
+            while q in ql:
+                ql.remove(q)
+        if lg.qvar is q:
+            first = lg._firstquest()
+            lg.qvar = first
+            if first is not None:
+                lg.tvar = first.tab()
+        if getattr(lg, "_tracked", None) is q:
+            lg._tracked = None
+
     # -- locations -------------------------------------------------------------
 
     _locations = {}        # id -> dict(mod, district, entry, tile)
@@ -123,6 +265,29 @@ init -1000 python in workbench:
         D = getattr(store, "District", None)
         return [v for v in vars(store).values() if D is not None and isinstance(v, D)]
 
+    def _home_district(dis, info):
+        """The district the game should treat the place as being in. Districts
+        are nested (dis_commercial is part of dis_revel) and the game's places
+        point at the top one: music, the map and events look that up. Use the
+        entry place's district when it's in the same area, else the top
+        parent of `dis`."""
+        for e in info.get("entry", []):
+            eo = getattr(store, e, None)
+            ed = getattr(eo, "district", None)
+            if eo is not None and ed is not None and (e in dis._locs or ed is dis):
+                return ed
+        top, seen = dis, set()
+        while id(top) not in seen:
+            seen.add(id(top))
+            parent = getattr(top, "parent_district", None)
+            if parent is None:
+                parents = [d for d in _districts() if top in (getattr(d, "sub_districts", None) or [])]
+                parent = parents[0] if parents else None
+            if parent is None or parent is top:
+                break
+            top = parent
+        return top
+
     def _link_location(oid):
         info = _locations.get(oid)
         loc = getattr(store, oid, None)
@@ -131,7 +296,7 @@ init -1000 python in workbench:
             if info and dis is None:
                 warn(info["mod"], u"location '%s': there is no district '%s' in this game version." % (oid, info["district"]))
             return
-        loc.district = dis
+        loc.district = _home_district(dis, info)
         targets = [dis] + [d for d in _districts() if dis in (getattr(d, "sub_districts", None) or [])]
         for d in targets:
             if oid not in d._locs:
@@ -177,6 +342,19 @@ init -1000 python in workbench:
     def _game_ready():
         return hasattr(store, "player") and hasattr(store, "item_list") and isinstance(getattr(store, "item_list", None), list)
 
+    def _refresh_item_action(oid):
+        """The game picks an item's use label (<id>_action) when the item is
+        created, so an item already in a save would miss a label added in a
+        later version of the mod. Point it at the label if it exists now."""
+        it = getattr(store, oid, None)
+        act = getattr(it, "act", None)
+        target = oid + "_action"
+        if not isinstance(act, list) or not renpy.exports.has_label(target):
+            return
+        for i, a in enumerate(act):
+            if isinstance(a, store.Jump) and a.label == "item_none_action":
+                act[i] = store.Jump(target)
+
     def _ensure_objects():
         """Create missing mod objects and stock shops. Cheap after the first run."""
         if _objects_ready[0] or not _objects or not _game_ready():
@@ -199,6 +377,8 @@ init -1000 python in workbench:
                 ids.append(oid)
             if kind == "location":
                 _link_location(oid)
+            elif kind == "item":
+                _refresh_item_action(oid)
         for mod, shop, iid, amount in _shop_stock:
             s, it = getattr(store, shop, None), getattr(store, iid, None)
             if s is None:
@@ -221,6 +401,8 @@ init -1000 python in workbench:
             return
         if oid in _locations or type(obj).__name__ == "Location":
             _unlink_location(oid)
+        if oid in _quests or type(obj).__name__ == "QuestClass":
+            _unlink_quest(obj)
         Inv = getattr(store, "Inventory", None)
         for k, v in list(vars(store).items()):
             if Inv is not None and isinstance(v, Inv):
@@ -247,7 +429,7 @@ init -1000 python in workbench:
         for oid in ids:
             _purge(oid)
         if ids:
-            log(u"Removed %d item(s)/perk(s) of '%s' from the save: %s" % (len(ids), mid, u", ".join(ids)))
+            log(u"Removed %d object(s) of '%s' from the save: %s" % (len(ids), mid, u", ".join(ids)))
 
     def _content_after_load():
         _objects_ready[0] = False

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0-beta
+
+- Quests: `quest` adds a quest to the diary's quest log, with objectives that tick off one by one; `quest_start`, `quest_next`, `quest_complete`, `quest_step`, `quest_active`, `quest_done`. Removed cleanly when the mod is switched off.
+- `check_game()` lists every screen, class, label and image Workbench relies on and which are missing; runs by itself when the game version changes.
+- New example mod: Coffee Run (place, item, shop, perk, quest, random event).
+- Locations: mod places are filed under the district the game expects (e.g. Revel for the commercial district), so walking there works with the game's music and map.
+- Items: if a mod adds the `<id>_action` label in an update, items already in saves pick it up.
+- Pictures for items, perks, places and quests can be the name of an image the game has.
+- Fixes: warnings no longer repeat after each load; the "mods that are off now" notice shows mod names.
+- Docs: the inventory calls (`take` gives, `use` / `drop` remove) were the wrong way round in the examples.
+
 ## 0.3.0-beta
 
 First public beta.

@@ -28,7 +28,7 @@ init -1000 python in workbench:
     import renpy
     import store
 
-    VERSION = "0.3.0-beta"
+    VERSION = "0.4.0-beta"
     CORE_ID = "00_workbench"
 
     # Folders inside game/ that belong to the game or the engine, never mods.
@@ -250,8 +250,9 @@ init -1000 python in workbench:
 
     def warn(mod, msg):
         if mod is not None:
-            if msg not in mod.warnings:
-                mod.warnings.append(msg)
+            if msg in mod.warnings:
+                return          # already reported (e.g. checked again after every load)
+            mod.warnings.append(msg)
         log(u"WARNING: " + msg, mod)
 
     # ------------------------------------------------------------------ hook registry
@@ -861,9 +862,10 @@ init -1000 python in workbench:
             if mid not in now:
                 missing_from_save.append(mid)
         if missing_from_save:
-            log(u"This save was made with mods that are not active now: %s" % u", ".join(missing_from_save))
+            names = u", ".join(_u(mods[mid].name) if mid in mods else _u(mid) for mid in missing_from_save)
+            log(u"This save was made with mods that are not active now: %s" % names)
             try:
-                renpy.exports.notify(u"This save used mods that are off now: %s" % u", ".join(missing_from_save))
+                renpy.exports.notify(u"This save used mods that are off now: %s" % names)
             except Exception:
                 pass
         store.workbench_save_mods = now

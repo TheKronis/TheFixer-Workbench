@@ -2,7 +2,7 @@
 
 A mod loader and modding SDK for **The Fixer** (Ren'Py 7.5).
 
-> **Beta.** Works with The Fixer 0.3.6.04. Expect rough edges; please report them in the Issues.
+> **Beta.** Works with The Fixer 0.3.6.04. After a game update, `workbench.check_game()` in the console lists anything that moved. Expect rough edges; please report them in the Issues.
 
 - **For players:** a **MODS** button in the main menu. See every installed mod, switch them on and off without touching files, and get told when two mods step on each other.
 - **For modders:** hook into the game without copying its screens or code. Your mod keeps working next to other mods, and you get a clear message instead of a crash when a game update moves something.
@@ -45,6 +45,7 @@ init 100 python:
     workbench.shop_add("shop_milk", "mymod_cookie", 3)                                   # sold in a shop
     workbench.perk("mymod_rush", "Sugar rush", "Too many cookies.", "images/rush.png")  # a new perk
     workbench.location("mymod_cafe", "Cafe", "dis_commercial", "loc_commercial", "images/cafe.png")  # a new place
+    workbench.quest("mymod_errand", "An errand", "Ali needs a part.", ["Find it.", "Bring it back."])  # a quest
     workbench.random_event("mymod_found_wallet", 100)                                   # a random event
 
     workbench.menu_add("Travel to the lake", "Travel to my place", jump="mymod_place")  # a new bus stop
@@ -66,7 +67,10 @@ Read next:
 | [Porting an existing mod](docs/porting.md) | Moving a classic mod onto Workbench |
 | [Tools](docs/tools.md) | Mod checker and packager |
 
-Example mod: [`examples/SpareChange`](examples/SpareChange): an action-bar button, a diary line, a daily reset and a setting, in 30 lines with no screens.
+Example mods:
+
+- [`examples/SpareChange`](examples/SpareChange): an action-bar button, a diary line, a daily reset and a setting, in 30 lines with no screens.
+- [`examples/CoffeeRun`](examples/CoffeeRun): a new café, a coffee item sold in a shop, a perk that wears off, a quest, and a random event that starts it.
 
 ## Compatibility
 

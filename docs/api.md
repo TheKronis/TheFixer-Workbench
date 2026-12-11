@@ -115,9 +115,11 @@ The control comes from `default`: `True`/`False` is an on/off box, a number gets
 
 ## Content
 
-New things for the game's world: items, shop stock, perks, places and random events. Workbench creates them in the player's save (also in saves made before your mod was installed) and takes them out again when the player switches your mod off, so you don't have to write cleanup code for them.
+New things for the game's world: items, shop stock, perks, places, quests and random events. Workbench creates them in the player's save (also in saves made before your mod was installed) and takes them out again when the player switches your mod off, so you don't have to write cleanup code for them.
 
 Give every id your mod's prefix. In game code the object is available as `store.<id>`, or `workbench.get("<id>")`.
+
+Pictures are a path in your mod folder (`"images/cookie.png"`), or the name of an image the game already has (`"item_energydrink"`, `"bg_diner"`): a name without a dot is an image name. Borrowing the game's pictures is handy while you build; ship your own when you release.
 
 ### `workbench.item(id, name, desc, icon, value=100, type="item", stackable=False, **kwargs)`
 
@@ -129,7 +131,7 @@ init 100 python:
                    "images/cookie.png", value=3, type="consumable", stackable=True)
 
 label mymod_cookie_action:
-    $ inv.take(mymod_cookie)
+    $ inv.use(mymod_cookie)
     "You eat the cookie. Delicious."
     jump travel
 ```
@@ -137,10 +139,20 @@ label mymod_cookie_action:
 - `icon`: the item's picture, path relative to your mod folder.
 - `value`: the price in shops.
 - `type`: `"item"`, `"consumable"`, `"junk"`... as in the game.
+- `use_notif`: the message shown when one is used up with `inv.use`, e.g. `"Ate a cookie"`.
 - When the player uses the item from the inventory, the label `<id>_action` runs, if you define one.
 - Other keyword arguments go straight to the game's `Item` class.
 
-Give one to the player with `inv.add(mymod_cookie)`; check with `inv.qty(mymod_cookie)`.
+The game's inventory calls, so you don't mix them up:
+
+| | |
+|---|---|
+| `inv.take(mymod_cookie, 2)` | the player **gets** 2 cookies (the player "takes" them) |
+| `inv.use(mymod_cookie)` | uses one up, with the item's use message |
+| `inv.drop(mymod_cookie)` | the player loses one |
+| `inv.qty(mymod_cookie)` | how many the player has |
+
+If you add the `<id>_action` label in a later version of your mod, items already in players' saves pick it up too.
 
 ### `workbench.shop_add(shop, item_id, amount=1)`
 
@@ -162,7 +174,7 @@ init 100 python:
     workbench.perk("mymod_sugar_rush", "Sugar rush", "Too many cookies.", "images/perk_sugar.png")
 
 label mymod_cookie_action:
-    $ inv.take(mymod_cookie)
+    $ inv.use(mymod_cookie)
     $ player.add_perk(mymod_sugar_rush)
     jump travel
 ```
@@ -188,7 +200,7 @@ label mymod_cafe_visit:
 ```
 
 - `name`: the name on its travel tile.
-- `district`: the district it belongs to, e.g. `"dis_commercial"`, `"dis_residential"`.
+- `district`: the district it belongs to, e.g. `"dis_commercial"`, `"dis_residential"`. Districts are nested (the commercial district is part of Revel); Workbench files your place the way the game files its own, so music, the map and events work there.
 - `entry`: the game location (or a list of them) whose travel screen shows a tile to your place. At your place, tiles lead back there.
 - `background`: a 1920×1080 picture shown while the player is there.
 - `tile`: a 140×79 picture for the travel tile.
@@ -197,6 +209,42 @@ label mymod_cafe_visit:
 - `workbench.at("mymod_cafe")` is `True` while the player is there. Use it as the `show=` of your buttons.
 
 If the player switches your mod off while standing in your place, Workbench moves them back to the first `entry` location.
+
+Don't start your id with `loc_`: the game strips it when it looks for the background.
+
+### `workbench.quest(id, title, description, steps, tab="tasks", image=None)`
+
+A new quest in the diary's quest log, with objectives that tick off one by one, like the game's own.
+
+```renpy
+init 100 python:
+    workbench.quest("mymod_errand", "A small errand", "Ali needs a spare part from the junkyard.",
+                    ["Find the part at the junkyard.",
+                     ("mymod_errand_back", "Bring it back to Ali.")],
+                    tab="tasks", image="images/quest_ali.png")
+
+label mymod_junkyard_search:
+    "Under a pile of tyres: the part."
+    $ workbench.quest_next("mymod_errand")
+    jump travel
+```
+
+- `steps`: the objectives in order. Plain text gets the step ids `<id>_1`, `<id>_2`...; give `(step_id, text)` pairs to name them yourself.
+- `tab`: `"tasks"`, `"jobs"` or `"missions"`, the diary's three lists.
+- `image`: a 500×1080 picture shown beside the quest, like the game's character art. Optional.
+- `[variables]` in the text work, e.g. `[ali.name]`.
+
+Then, from your labels or code:
+
+| | |
+|---|---|
+| `workbench.quest_start(id)` | the quest appears in the diary at its first step, with the game's "You have received" popup (`notify=False` for none) |
+| `workbench.quest_next(id)` | the current step is done; the next one shows, or the quest completes after the last |
+| `workbench.quest_complete(id)` | completes it now, whatever step it's at |
+| `workbench.quest_step(id)` | the current step id; `None` before it starts, `"done"` after |
+| `workbench.quest_active(id)` / `quest_done(id)` | started and not finished / finished |
+
+The quest's title must not be the same as one of the game's quests; Workbench warns if it is.
 
 ### `workbench.random_event(label, weight, picker="generic")`
 
@@ -370,6 +418,7 @@ The game ships with developer mode on, so **Shift+O** opens Ren'Py's console in 
 | `workbench.list_drawers()` | Every game button with a drawer, for `drawer_add`. |
 | `workbench.list_shops()` | The game's shops, for `shop_add`. |
 | `workbench.list_event_pickers()` | The places random events are picked for, for `random_event`. |
+| `workbench.check_game()` | After a game update: every screen, class, label and image Workbench relies on, and which are missing. Load a save first to also check the game data. Also runs by itself when the game version changes, and anything missing shows on Workbench in the Mods screen. |
 | `workbench.mods` | Every mod found: `name`, `version`, `enabled`, `hooks`, `warnings`. |
 
 **Shift+R** reloads all scripts, so you can edit your mod and see the change without restarting.

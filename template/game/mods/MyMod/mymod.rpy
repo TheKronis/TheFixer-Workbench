@@ -56,7 +56,8 @@ init 100 python:
 
     # New things in the game's world. Workbench adds them to the player's save
     # and removes them again if your mod is switched off. (Each needs a picture
-    # in your images folder; see docs/api.md#content.)
+    # in your images folder, or the name of one of the game's images; see
+    # docs/api.md#content. Full example: examples/CoffeeRun.)
     # workbench.item("mymod_cookie", "Cookie", "Still warm.", "images/cookie.png", value=3)
     #     (using it from the inventory runs `label mymod_cookie_action`)
     # workbench.shop_add("shop_milk", "mymod_cookie", 3)        list_shops() shows the shops
@@ -64,6 +65,9 @@ init 100 python:
     # workbench.location("mymod_cafe", "Cafe", "dis_commercial", "loc_commercial",
     #                    "images/cafe_bg.png", tile="images/cafe_tile.png")
     #     (workbench.at("mymod_cafe") is True while the player is there)
+    # workbench.quest("mymod_errand", "An errand", "Ali needs a part.",
+    #                 ["Find the part.", "Bring it back."])
+    #     (workbench.quest_start("mymod_errand"), then quest_next(...) as each step is done)
     # workbench.random_event("mymod_found_wallet", 100)         end the label with `jump travel`
 
     # ==========================================================================

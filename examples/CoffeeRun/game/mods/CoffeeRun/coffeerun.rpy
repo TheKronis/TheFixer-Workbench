@@ -1,0 +1,102 @@
+# Coffee Run - an example mod for Workbench.
+#
+# A stranger hands the player a flyer for a new corner café. The café is a new
+# place next to the commercial district; coffee there (or from the corner shop)
+# gives a caffeine buzz for a few hours. Drink three to become a regular.
+#
+# Shows: location, item, shop_add, perk, quest, random_event, action_button,
+# on_hour, diary_stat, setting. Workbench puts the café, the coffee, the perk
+# and the quest into the player's save, and takes them out again if the mod is
+# switched off.
+#
+# PICTURES: to keep the example small, it borrows the game's own pictures by
+# name (a string without a dot is an image name). A real mod ships its own:
+# put them in images/ and use the paths in the comments instead.
+
+default coffeerun_cups = 0          # coffees drunk, ever
+default coffeerun_buzz_hours = 0    # hours of caffeine buzz left
+
+init 100 python:
+
+    COFFEERUN_PRICE = workbench.setting("price", "Price of a coffee (£)", 3, minimum=1, maximum=10)
+
+    # --- The café ------------------------------------------------------------
+    # Reached from the commercial district's main street. At the café, a tile
+    # leads back there.
+    workbench.location("coffeerun_cafe", "Corner café", "dis_commercial", "loc_commercial",
+                       "bg_diner",          # your own: "images/cafe.png" (1920x1080)
+                       tile="bg_diner",     # your own: "images/cafe_tile.png" (140x79)
+                       outside=False, population=2)
+
+    # --- The coffee ----------------------------------------------------------
+    # Using it from the inventory runs `label coffeerun_coffee_action` below.
+    workbench.item("coffeerun_coffee", "Takeaway coffee", "Hot, bitter, and exactly what I need.",
+                   "item_energydrink",      # your own: "images/coffee.png"
+                   value=3, type="consumable", stackable=True, use_notif="Drank a coffee")
+
+    # The corner shop near home sells it too.
+    workbench.shop_add("shop_corner", "coffeerun_coffee", 5)
+
+    # --- The buzz ------------------------------------------------------------
+    workbench.perk("coffeerun_buzz", "Caffeine buzz", "Wide awake. For now.",
+                   "perk_fresh")            # your own: "images/perk_buzz.png"
+
+    def coffeerun_hour(hour):
+        if store.coffeerun_buzz_hours > 0:
+            store.coffeerun_buzz_hours -= 1
+            if store.coffeerun_buzz_hours == 0:
+                player.remove_perk(coffeerun_buzz)
+
+    workbench.on_hour(coffeerun_hour)
+
+    # --- The quest -----------------------------------------------------------
+    workbench.quest("coffeerun_regular", "Regular customer",
+                    "Someone handed me a flyer for a new café near the commercial district. "
+                    "First coffee's on the house, apparently.",
+                    ["Find the corner café near the commercial district.",
+                     "Drink three coffees."],
+                    tab="tasks")
+                    # image="images/quest_barista.png" (500x1080) shows a picture beside it
+
+    # It starts with a random event: someone hands the player a flyer.
+    # Weight 150 while the quest hasn't started, 0 after (can't happen again).
+    workbench.random_event("coffeerun_flyer",
+                           lambda: 0 if workbench.quest_step("coffeerun_regular") else 150)
+
+    # --- At the café ---------------------------------------------------------
+    def coffeerun_buy():
+        player.remove_money(COFFEERUN_PRICE.value)
+        inv.take(coffeerun_coffee)              # the player gets one
+
+    workbench.action_button("action_buy", "Buy a coffee", coffeerun_buy,
+                            show=lambda: workbench.at("coffeerun_cafe"),
+                            enabled=lambda: player.cash >= COFFEERUN_PRICE.value)
+
+    workbench.diary_stat("Coffees drunk", "[coffeerun_cups]")
+
+
+label coffeerun_flyer:
+    "A guy in an apron presses a flyer into my hand. \"New café, just off the main street. First one's free!\""
+    $ workbench.quest_start("coffeerun_regular")
+    jump travel
+
+# Plays the first time the player arrives at the café.
+label coffeerun_cafe_visit:
+    "A tiny place that smells of burnt beans and cinnamon. The barista waves me over."
+    if workbench.quest_step("coffeerun_regular") == "coffeerun_regular_1":
+        "\"You found us! Here, on the house.\""
+        $ inv.take(coffeerun_coffee)
+        $ workbench.quest_next("coffeerun_regular")
+    jump travel
+
+label coffeerun_coffee_action:
+    $ inv.use(coffeerun_coffee)
+    $ coffeerun_cups += 1
+    $ coffeerun_buzz_hours = 3
+    if not player.has_perk(coffeerun_buzz):
+        $ player.add_perk(coffeerun_buzz)
+    "Bitter. Hot. My eyes open a little wider."
+    if workbench.quest_step("coffeerun_regular") == "coffeerun_regular_2" and coffeerun_cups >= 3:
+        "Three coffees. The barista knows my order now."
+        $ workbench.quest_next("coffeerun_regular")
+    jump travel
