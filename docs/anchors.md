@@ -14,6 +14,7 @@ Anchors are the only part of Workbench that knows the game's screen names. When 
 | Anchor | Where | Typical use |
 |---|---|---|
 | `travel_actions` | The action bar at the bottom of the travel screen, after the player's own actions (wait, search...). The game's buttons keep their places on the pink frame. | Buttons: 61 px circle, see below |
+| `travel_talk` | After the game's "Talk to" buttons (Robin, Dani...), among the place's own actions. | Talk buttons; `workbench.npc` puts its buttons here |
 | `travel_locations` | After the row of location tiles (Bus stop, Kitchen...). | Extra location tiles |
 | `main_menu_buttons` | The main menu / game menu button list, after Patreon. | Menu entries (Workbench's MODS button lives here) |
 | `diary_bio` | Diary, bio page. | Text about the character |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0-beta
+
+- Characters: `npc` adds a character built like the game's own: love and lust, a diary page with portrait and "Location", a "Talk to" button where they are (with a drawer), `<id>_here()`, and `<id>.name "..."` dialogue that adds them to the diary.
+- Clothes: `clothes` adds a wardrobe piece (top, bottom, outfit, pants, bra, socks, coat, bodysuit), drawn on the player in the wardrobe's colours from your pictures, with pregnancy and breast-size variants, and counted by the game's appropriateness rules. `export_clothes_template` copies the game's pictures of a piece to draw over.
+- Both are save-safe: switching the mod off takes them out of the diary, the character lists, every outfit, the wardrobe and the shops.
+- New anchor `travel_talk` (after the game's talk buttons). Button tooltips can be functions.
+- Coffee Run example: Theo the barista.
+
 ## 0.4.0-beta
 
 - Saves survive a deleted mod: a save made with a mod whose folder is now gone loads instead of failing (the mod's own classes become stand-ins that keep their data), the player is moved out of places that no longer exist, the mod's screens are hidden, and jumps to its labels go back to the map. Re-saving and reinstalling the mod both work.

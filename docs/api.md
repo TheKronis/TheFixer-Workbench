@@ -115,7 +115,7 @@ The control comes from `default`: `True`/`False` is an on/off box, a number gets
 
 ## Content
 
-New things for the game's world: items, shop stock, perks, places, quests and random events. Workbench creates them in the player's save (also in saves made before your mod was installed) and takes them out again when the player switches your mod off, so you don't have to write cleanup code for them.
+New things for the game's world: items, clothes, shop stock, perks, places, quests, characters and random events. Workbench creates them in the player's save (also in saves made before your mod was installed) and takes them out again when the player switches your mod off, so you don't have to write cleanup code for them.
 
 Give every id your mod's prefix. In game code the object is available as `store.<id>`, or `workbench.get("<id>")`.
 
@@ -245,6 +245,77 @@ Then, from your labels or code:
 | `workbench.quest_active(id)` / `quest_done(id)` | started and not finished / finished |
 
 The quest's title must not be the same as one of the game's quests; Workbench warns if it is.
+
+### `workbench.npc(id, first, last="", bio="", portrait=None, where=None, talk=None, group="other", colour="#ffffff", female=True, love=10, **kwargs)`
+
+A new character, built like the game's own: love and lust, a page in the diary, a "Talk to" button where they are, and a `<id>_here()` function like `robin_here()`.
+
+```renpy
+init 100 python:
+    JESS = workbench.npc("mymod_jess", "Jess", "Moreau",
+                         bio="A runner I keep bumping into at the park.",
+                         portrait="images/jess_portrait.png",
+                         where=lambda: "loc_park" if 6 <= t.hour < 9 else None)
+    JESS.drawer_add("action_gift", "Give Jess a drink", "mymod_jess_drink",
+                    show=lambda: inv.qty(item_energydrink))
+
+label mymod_jess_talk:
+    mymod_jess.name "Morning! You run too?"
+    $ mymod_jess.add_love(1)
+    jump travel
+```
+
+- `first`, `last`: their name. `first` shows on their dialogue box.
+- `bio`: the line under their name in the diary's people page.
+- `portrait`: about 450×980, for the people page. Draw them facing right; the diary flips it.
+- `where`: a function returning where they are right now: a location id (`"loc_park"`, or one of your own places), or `None` for nowhere. Use `t.hour`, `t.wkday` (`"Monday"`...), or your own variables.
+- `talk`: the label their "Talk to" button jumps to. Default: `<id>_talk`.
+- `female`, `love`, `group` and other keyword arguments go to the game's `Npc` class.
+
+In dialogue, write `mymod_jess.name "..."`, the way the game writes `robin.name "..."`. The first time they speak they're added to the diary, with the game's "added to the biography" popup. (Ren'Py's lint says it "could not evaluate" these lines, because the character is only created when a game starts or loads; it says the same about the game's own characters. It's fine.)
+
+`npc` returns their talk button; `.drawer_add(...)` gives it a drawer, like the game's characters have. `mymod_jess_here()` works like the game's: `mymod_jess_here()` is true when they're where the player is, `mymod_jess_here(loc_park)` checks a place.
+
+Switching the mod off takes them out of the game's character lists and the diary.
+
+### `workbench.clothes(id, slot, name, desc, icon, art, value=50, outfits=("daily",), **flags)`
+
+A new piece of clothing: it's in the wardrobe once the player owns it, can be sold in shops, is drawn on the player in the wardrobe's colours, and counts for the game's rules on what's appropriate where.
+
+```renpy
+init 100 python:
+    workbench.clothes("mymod_tee", "top", "BAND TEE", "A faded tee from a band nobody remembers.",
+                      "clothes/tee_icon.png", "clothes/tee",
+                      value=25, outfits=("daily", "home"), belly=False)
+    workbench.shop_add("shop_funwear", "mymod_tee")
+
+label mymod_found_tee:
+    "A box of old clothes. There's a band tee in it."
+    $ wardrobe.take(workbench.get("mymod_tee"))     # into the player's wardrobe
+    jump travel
+```
+
+- `slot`: `"top"`, `"bottom"`, `"outfit"` (one-piece), `"pants"`, `"bra"`, `"socks"`, `"coat"` or `"bsuit"`.
+- `icon`: 119×72, like the game's clothing icons.
+- `outfits`: which outfit tabs it suits: `"school"`, `"daily"`, `"party"`, `"sport"`, `"swim"`, `"home"`.
+- `flags`: what it shows, as the game's own items say it: `skirt`, `clevage`, `belly`, `ass`, `thong`, `slutty`, `braless`, `pantsless`, `pokenips`, `exposed_nips`, `covers_top`, `covers_bottom`... The game uses these to decide whether an outfit is fine to wear outside, at school and so on.
+
+**The pictures.** `art` is the start of your file names, relative to your mod folder. Workbench picks the right file the way the game does for its own clothes:
+
+| File | What it is |
+|---|---|
+| `tee_base.png` | The piece, drawn in white and greys. The wardrobe's **first colour** tints it. Required. |
+| `tee_trim.png` | Details (hems, stripes, print). The **second colour** tints it. |
+| `tee_base_1.png` ... `tee_base_3.png` | The piece over a pregnant belly, stages 1 to 3. Optional; without them `tee_base.png` is used. |
+| `tee_breasts_base_1.png` ... `_3.png` | Tops: the part over the breasts, for each breast size. The game draws tops in two parts like this. |
+
+Draw over the game's own pictures so size and position match. `workbench.export_clothes_template("top", "croptop")` in the Shift+O console copies the game's pictures of a piece into `workbench_templates/` next to the game's .exe (the croptop's are 517×980). Any piece works: the name is the part after `pc_<slot>_` in the game's picture names.
+
+`workbench.get("mymod_tee")` is the item (for `wardrobe.take`, `inv.qty`...). Its game name is `item_<slot>_<number>`; Workbench picks the number from your id, so it's the same every time and in every save.
+
+Switching the mod off takes the piece off every outfit, out of the wardrobe and out of the shops.
+
+Not yet: hats, gloves and other pieces the game draws in several places on the body (arms, behind the hair), and the small body picture in the diary.
 
 ### `workbench.random_event(label, weight, picker="generic")`
 
@@ -418,6 +489,7 @@ The game ships with developer mode on, so **Shift+O** opens Ren'Py's console in 
 | `workbench.list_drawers()` | Every game button with a drawer, for `drawer_add`. |
 | `workbench.list_shops()` | The game's shops, for `shop_add`. |
 | `workbench.list_event_pickers()` | The places random events are picked for, for `random_event`. |
+| `workbench.export_clothes_template(slot, name)` | Copies the game's pictures of a clothing piece into `workbench_templates/`, to draw yours over. |
 | `workbench.check_game()` | After a game update: every screen, class, label and image Workbench relies on, and which are missing. Load a save first to also check the game data. Also runs by itself when the game version changes, and anything missing shows on Workbench in the Mods screen. |
 | `workbench.mods` | Every mod found: `name`, `version`, `enabled`, `hooks`, `warnings`. |
 

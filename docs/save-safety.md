@@ -14,7 +14,7 @@ default mymod_counter = 0
 
 The risky part. If your mod adds a location, a perk, an item or an outfit to the game's own lists, that object is in the save. Switch the mod off, and the save still points at it, but your images and functions are gone.
 
-**The easy way: let Workbench do it.** Items, shop stock, perks, places and quests made with `workbench.item`, `shop_add`, `perk`, `location` and `quest` are added to every save that loads with your mod on, and removed from inventories, shops, the perk list, the districts and the quest log when it's switched off (or when a save made with your mod is loaded without it). A player standing in your place is moved back to its entry. See [Content](api.md#content).
+**The easy way: let Workbench do it.** Items, clothes, shop stock, perks, places, quests and characters made with `workbench.item`, `clothes`, `shop_add`, `perk`, `location`, `quest` and `npc` are added to every save that loads with your mod on, and removed from inventories, the wardrobe and every outfit wearing them, shops, the perk list, the districts, the quest log, and the character lists and diary when it's switched off (or when a save made with your mod is loaded without it). A player standing in your place is moved back to its entry. See [Content](api.md#content).
 
 **Anything else** you put into the game's lists yourself, clean up in `on_disable`. It runs when the player switches your mod off while a game is loaded, before the scripts reload; the save the game reloads into no longer has your objects.
 

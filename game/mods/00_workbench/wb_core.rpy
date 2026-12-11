@@ -28,7 +28,7 @@ init -1000 python in workbench:
     import renpy
     import store
 
-    VERSION = "0.4.0-beta"
+    VERSION = "0.5.0-beta"
     CORE_ID = "00_workbench"
 
     # Folders inside game/ that belong to the game or the engine, never mods.

@@ -4,8 +4,8 @@
 # place next to the commercial district; coffee there (or from the corner shop)
 # gives a caffeine buzz for a few hours. Drink three to become a regular.
 #
-# Shows: location, item, shop_add, perk, quest, random_event, action_button,
-# on_hour, diary_stat, setting. Workbench puts the café, the coffee, the perk
+# Shows: location, item, shop_add, perk, quest, random_event, npc,
+# action_button, on_hour, diary_stat, setting. Workbench puts the café, the coffee, the perk
 # and the quest into the player's save, and takes them out again if the mod is
 # switched off.
 #
@@ -63,6 +63,19 @@ init 100 python:
     workbench.random_event("coffeerun_flyer",
                            lambda: 0 if workbench.quest_step("coffeerun_regular") else 150)
 
+    # --- The barista -------------------------------------------------------
+    # Works at the café from 7:00 to 19:00. His "Talk to" button shows up next
+    # to the game's own talk buttons; the first time he speaks he's added to
+    # the diary's people page.
+    COFFEERUN_THEO = workbench.npc("coffeerun_theo", "Theo", "Lindqvist",
+                                   bio="The barista at the corner café. Knows everyone's order.",
+                                   # portrait="images/theo.png",   # about 450x980, for the diary
+                                   where=lambda: "coffeerun_cafe" if 7 <= t.hour < 19 else None,
+                                   female=False)
+
+    # His talk button gets a drawer with one more option.
+    COFFEERUN_THEO.drawer_add("action_question", "Ask about the regulars", "coffeerun_theo_regulars")
+
     # --- At the café ---------------------------------------------------------
     def coffeerun_buy():
         player.remove_money(COFFEERUN_PRICE.value)
@@ -99,4 +112,21 @@ label coffeerun_coffee_action:
     if workbench.quest_step("coffeerun_regular") == "coffeerun_regular_2" and coffeerun_cups >= 3:
         "Three coffees. The barista knows my order now."
         $ workbench.quest_next("coffeerun_regular")
+    jump travel
+
+label coffeerun_theo_talk:
+    coffeerun_theo.name "Morning! Or afternoon. They blur together back here."
+    menu:
+        "Chat for a bit":
+            coffeerun_theo.name "Slow day. I've been perfecting a cinnamon thing. Don't tell anyone."
+            $ coffeerun_theo.add_love(2)
+        "Just looking":
+            coffeerun_theo.name "Take your time."
+    jump travel
+
+label coffeerun_theo_regulars:
+    if coffeerun_cups >= 3:
+        coffeerun_theo.name "You? You're a regular now. Same as always?"
+    else:
+        coffeerun_theo.name "A few faces come in every day. Stick around and you'll be one of them."
     jump travel

@@ -46,6 +46,8 @@ init 100 python:
     workbench.shop_add("shop_milk", "mymod_cookie", 3)                                   # sold in a shop
     workbench.perk("mymod_rush", "Sugar rush", "Too many cookies.", "images/rush.png")  # a new perk
     workbench.location("mymod_cafe", "Cafe", "dis_commercial", "loc_commercial", "images/cafe.png")  # a new place
+    workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/icon.png", "clothes/tee")   # clothes
+    workbench.npc("mymod_jess", "Jess", "Moreau", bio="A runner.", where=lambda: "loc_park")       # a character
     workbench.quest("mymod_errand", "An errand", "Ali needs a part.", ["Find it.", "Bring it back."])  # a quest
     workbench.random_event("mymod_found_wallet", 100)                                   # a random event
 
@@ -71,7 +73,7 @@ Read next:
 Example mods:
 
 - [`examples/SpareChange`](examples/SpareChange): an action-bar button, a diary line, a daily reset and a setting, in 30 lines with no screens.
-- [`examples/CoffeeRun`](examples/CoffeeRun): a new café, a coffee item sold in a shop, a perk that wears off, a quest, and a random event that starts it.
+- [`examples/CoffeeRun`](examples/CoffeeRun): a new café with a barista to talk to, a coffee item sold in a shop, a perk that wears off, a quest, and a random event that starts it.
 
 ## Compatibility
 

@@ -21,6 +21,9 @@ define workbench_anchors = {
     # frame, so the game's buttons stay where the frame expects them.
     "travel_actions":     ("travel_screen", "travel_screen_pc_actions", "after"),
 
+    # The game's NPC talk buttons (Robin, Dani...): mod NPCs' buttons go after them.
+    "travel_talk":        ("travel_screen_actions", "travel_screen_talk_actions", "after"),
+
     # The row of location tiles (Bus stop, Kitchen...).
     "travel_locations":   ("travel_screen", "travel_screen_locs", "after"),
 

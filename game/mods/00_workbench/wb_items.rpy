@@ -18,6 +18,8 @@
 #   workbench.perk(id, name, desc, icon, ...)     a new perk
 #   workbench.location(id, name, district, entry, background, ...)   a new place
 #   workbench.quest(id, title, description, steps, ...)   a new quest
+#   workbench.npc(id, first, last, bio, portrait, where, ...)  a new character
+#   workbench.clothes(id, slot, name, desc, icon, art, ...)   a new piece of clothing
 #   workbench.get(id)                             the item/perk object (or None)
 
 init -1000 python in workbench:
@@ -75,6 +77,8 @@ init -1000 python in workbench:
         return id
 
     def get(oid):
+        if oid in _clothes:
+            oid = _clothes[oid]["item"]
         return getattr(store, oid, None)
 
     def list_shops():
@@ -222,6 +226,294 @@ init -1000 python in workbench:
                 lg.tvar = first.tab()
         if getattr(lg, "_tracked", None) is q:
             lg._tracked = None
+
+    # -- NPCs ------------------------------------------------------------------
+    #
+    # The game's characters are Npc objects (love, lust, a diary bio) kept in
+    # lists like npc_all. Each has a function <name>_here() saying whether
+    # they're at a place right now; the diary uses it for "Location - ...",
+    # and the travel screen shows their "Talk to" button when it's true.
+    # workbench.npc builds all of that the same way.
+
+    _npcs = {}             # id -> dict(mod, where, button)
+    NPC_LISTS = ("npc_all", "npc_unique", "npc_girls", "npc_girls_pregnant", "npc_girls_whore", "diary_people_list")
+
+    def npc(id, first, last="", bio="", portrait=None, where=None, talk=None,
+            group="other", colour="#ffffff", female=True, love=10, **kwargs):
+        """A new character.
+        first, last: their name ("Jess", "Moreau"); `first` is what they're
+                     called in dialogue
+        bio:         the line under their name in the diary
+        portrait:    picture for the diary's people page, about 450x980
+                     (they face right; the diary flips it)
+        where:       a function returning where they are right now: a
+                     location id ("loc_park"), or None for nowhere. Called
+                     whenever the game asks.
+        talk:        label the "Talk to" button jumps to (default <id>_talk)
+        group:       the diary group they're listed under
+        love:        starting love (0-100); kwargs go to the game's Npc class
+        In dialogue, use <id>.name: `mymod_jess.name "Hi!"`. The first time
+        they speak, they're added to the diary like the game's characters.
+        Returns their talk button; give it a drawer with .drawer_add(...)."""
+        mod = _caller_mod()
+        portrait_name = None
+        if portrait is not None:
+            portrait_name = id + "_portrait"
+            try:
+                renpy.exports.image(portrait_name, _resolve_path(mod, portrait))
+            except Exception:
+                warn(mod, u"npc '%s': could not use the picture '%s'." % (id, _u(portrait)))
+                portrait_name = None
+        def factory():
+            n = store.Npc(fname=first, sname=last, bio_image=portrait_name or u"", bio_text=bio,
+                          bio_group=group, colour=colour, is_female=female, love=love, **kwargs)
+            n._original_name = id                 # the diary looks up <id>_here
+            n.classname = store.Character(first, color=colour)
+            n.add_to_list()
+            return n
+        _register_object(mod, id, "npc", factory, None)
+
+        def here(location=None, where=False, class_loc=False):
+            """Like the game's <name>_here(): is the character at `location`
+            (default: where the player is)? where=True gives a description
+            of where they are; class_loc=True gives the place itself."""
+            n = getattr(store, id, None)
+            cur = _npc_place(id) if n is not None and n.active and not n.dead else None
+            if class_loc:
+                return cur
+            if cur is None and not where:
+                return False
+            if location is None:
+                location = getattr(store, "loc_cur", None)
+            return store.npc_here_check(location, cur, where)
+        here.__name__ = _nat(id + "_here")
+        setattr(store, id + "_here", here)
+
+        talk_label = talk or (id + "_talk")
+        b = action_button("action_talk",
+                          lambda: u"Talk to " + _u(getattr(getattr(store, id, None), "setname", first)),
+                          talk_label, show=lambda: bool(here()))
+        b.group = "talk"
+        b.mod = mod
+        _npcs[id] = dict(mod=mod, where=where, button=b)
+        if mod is not None:
+            mod.hooks.append(u"adds the character %s" % _u(first))
+        return b
+
+    def _npc_place(id):
+        info = _npcs.get(id)
+        if not info or info["where"] is None:
+            return None
+        try:
+            p = info["where"]()
+        except Exception:
+            warn(info["mod"], u"npc '%s': its where() failed (see workbench_log.txt)." % id)
+            log(_u(traceback.format_exc()), info["mod"])
+            return None
+        if isinstance(p, basestring):
+            p = getattr(store, p, None)
+        return p
+
+    def _unlink_npc(obj):
+        for name in NPC_LISTS:
+            lst = getattr(store, name, None)
+            if isinstance(lst, list):
+                while obj in lst:
+                    lst.remove(obj)
+        for other in list(getattr(store, "npc_all", None) or []):
+            for attr in ("sex_who_class", "preg_who", "babies_who"):
+                d = getattr(other, attr, None)
+                if isinstance(d, dict) and obj in d:
+                    del d[obj]
+            if getattr(other, "pregnant_who", None) is obj:
+                other.pregnant_who = None
+
+    # -- clothes ---------------------------------------------------------------
+    #
+    # The player's picture is one LayeredImage, "pc". Each clothing slot has a
+    # group of conditions in it ("c.top == 25" -> that top's picture). An outfit
+    # (Clothes) stores a number per slot, and reads a piece's flags (skirt,
+    # cleavage...) from the item called item_<slot>_<number>. The game draws a
+    # piece from images named pc_<slot>_<name>_base / _trim, tinted with the
+    # wardrobe's colours (<slot>_primary_colour_transform...).
+    # workbench.clothes builds all of that for a mod's piece.
+
+    _clothes = {}          # id -> dict(mod, slot, number, item, art)
+    CLOTHES_SLOTS = ("top", "bottom", "outfit", "pants", "bra", "socks", "coat", "bsuit")
+    _clothes_layers_done = set()
+
+    def _clothes_number(id, slot):
+        import zlib
+        n = 5000 + (zlib.crc32(_nat(id)) & 0xffffffff) % 4000
+        taken = set(info["number"] for info in _clothes.values() if info["slot"] == slot)
+        while n in taken:
+            n += 1
+        return n
+
+    def clothes(id, slot, name, desc, icon, art, value=50, outfits=("daily",), **flags):
+        """A new piece of clothing for the wardrobe.
+        slot:    "top", "bottom", "outfit", "pants", "bra", "socks", "coat" or "bsuit"
+        name, desc, value: as for items (shown in the wardrobe and shops)
+        icon:    the wardrobe/shop icon, like the game's item icons
+        art:     the start of your picture files, e.g. "clothes/tee" for
+                 clothes/tee_base.png (and optionally tee_trim.png, and the
+                 variants tee_base_1.png..._3.png for pregnancy). 554x980, the
+                 size of the player's body picture, drawn in white/grey: the
+                 wardrobe's colours tint _base (primary) and _trim (secondary).
+        outfits: the outfit tabs it suits: "school", "daily", "party",
+                 "sport", "swim", "home"
+        flags:   what it shows, as in the game's items: skirt, clevage, belly,
+                 ass, thong, slutty, braless, pantsless, pokenips,
+                 exposed_nips ("pri"...), covers_top, covers_bottom...
+        The player owns it once it's in the wardrobe: wardrobe.take(...).
+        Returns the item's name, item_<slot>_<number>."""
+        mod = _caller_mod()
+        if slot not in CLOTHES_SLOTS:
+            warn(mod, u"clothes '%s': slot '%s' isn't supported; use one of %s." % (id, slot, u", ".join(CLOTHES_SLOTS)))
+            return None
+        number = _clothes_number(id, slot)
+        item_name = u"item_%s_%d" % (slot, number)
+        # Register the picture files under the game's names.
+        files = []
+        try:
+            all_files = renpy.exports.list_files()
+            prefix = _u(art)
+            if mod is not None and not any(f.startswith(prefix + "_") for f in all_files):
+                prefix = mod.path + prefix          # relative to the mod's folder
+            folder, stem = prefix.rsplit("/", 1) if "/" in prefix else ("", prefix)
+            for f in all_files:
+                if f.startswith((folder + "/" if folder else "") + stem + "_") and f.lower().endswith((".png", ".webp")):
+                    suffix = f[len((folder + "/" if folder else "") + stem + "_"):].rsplit(".", 1)[0]
+                    renpy.exports.image(u"pc_%s_%s_%s" % (slot, id, suffix), f)
+                    files.append(suffix)
+        except Exception:
+            log(_u(traceback.format_exc()), mod)
+        if "base" not in files:
+            warn(mod, u"clothes '%s': no picture '%s_base.png'." % (id, _u(art)))
+        def factory():
+            it = store.Item(name, desc, item_name, value=value, type=slot, outfit=list(outfits), **flags)
+            it.clothes_add_to_list()
+            return it
+        _register_object(mod, item_name, "clothes", factory, icon)
+        _clothes[id] = dict(mod=mod, slot=slot, number=number, item=item_name, files=files)
+        if mod is not None:
+            mod.hooks.append(u"adds the clothes \"%s\" (%s %d)" % (_u(name), slot, number))
+        return item_name
+
+    def _clothes_part(id, slot, part):
+        """The piece's picture for the current body: like the game's
+        <name>_base / _trim images, picked again whenever the body changes."""
+        info = _clothes[id]
+        def pick():
+            preg = getattr(getattr(store, "player", None), "pregnancy", 0) or 0
+            for suffix in (u"%s_%s" % (part, preg), part):
+                if suffix in info["files"]:
+                    return u"pc_%s_%s_%s" % (slot, id, suffix)
+            return None
+        def show(st, at):
+            fn = pick()
+            if fn is None:
+                return store.Null(), None
+            d = renpy.exports.displayable(fn)
+            if part == "base":
+                # The game's see-through setting; it draws the piece from its
+                # name, so it goes first and the colour goes on top.
+                cat = getattr(store, "clothing_alpha_transform", None)
+                if cat is not None:
+                    try:
+                        d = cat(fn, slot, True)(child=d)
+                    except Exception:
+                        pass
+            which = "primary" if part == "base" else "secondary"
+            tr = getattr(store, u"%s_%s_colour_transform" % (slot, which), None)
+            if tr is not None:
+                d = tr()(child=d)
+            return d, None
+        return store.DynamicDisplayable(show)
+
+    def _clothes_breasts(id, slot):
+        info = _clothes[id]
+        def show(st, at):
+            b = getattr(getattr(store, "player", None), "breasts", 0) or 0
+            suffix = u"breasts_base_%s" % b
+            if suffix not in info["files"]:
+                return store.Null(), None
+            d = renpy.exports.displayable(u"pc_%s_%s_%s" % (slot, id, suffix))
+            tr = getattr(store, u"%s_primary_colour_transform" % slot, None)
+            return (tr()(child=d) if tr is not None else d), None
+        return store.DynamicDisplayable(show)
+
+    def _install_clothes_layers():
+        """Add each mod piece to the player's picture, in the group where the
+        game draws that slot (the one with the most pieces of that slot)."""
+        li = renpy.display.image.images.get(("pc",))
+        if li is None or not hasattr(li, "layers"):
+            if _clothes:
+                log(u"The player's picture 'pc' wasn't found; mod clothes won't be drawn.")
+            return
+        LIm = sys.modules[type(li).__module__]
+        groups = {}
+        for i, L in enumerate(li.layers):
+            for cnd in (getattr(L, "conditions", None) or []):
+                m = re.match(r"^c\.(\w+) == (\d+)$", _u(getattr(cnd, "condition", "") or "").strip())
+                if m:
+                    groups.setdefault(m.group(1), {}).setdefault(i, 0)
+                    groups[m.group(1)][i] += 1
+        for id, info in _clothes.items():
+            if (id, info["number"]) in _clothes_layers_done:
+                continue
+            g = groups.get(info["slot"])
+            if not g:
+                warn(info["mod"], u"clothes '%s': the game has no '%s' layer in this version." % (id, info["slot"]))
+                continue
+            main = li.layers[max(g, key=lambda i: g[i])]
+            cond = u"c.%s == %d" % (info["slot"], info["number"])
+            pic = store.Fixed(_clothes_part(id, info["slot"], "base"), _clothes_part(id, info["slot"], "trim"),
+                              _clothes_breasts(id, info["slot"]), fit_first=True)
+            main.conditions.append(LIm.Condition(cond, pic))
+            _clothes_layers_done.add((id, info["number"]))
+
+    def export_clothes_template(slot, name):
+        """Copy the game's own pictures of one piece (e.g. "top", "croptop")
+        into workbench_templates/ next to the game's .exe (as the game stores them, usually .webp), to draw
+        your own piece over: same size, same position. Shift+O console."""
+        out_dir = os.path.join(renpy.config.basedir, "workbench_templates", "%s_%s" % (slot, name))
+        if not os.path.isdir(out_dir):
+            os.makedirs(out_dir)
+        stem = u"pc_%s_%s_" % (slot, name)
+        done = []
+        for key, d in list(renpy.display.image.images.items()):
+            n = u" ".join(key)
+            if not n.startswith(stem):
+                continue
+            fn = getattr(d, "filename", None)
+            if not fn:
+                continue
+            try:
+                data = renpy.exports.file(fn).read()
+            except Exception:
+                continue
+            ext = os.path.splitext(fn)[1]
+            target = os.path.join(out_dir, n + ext)
+            with open(target, "wb") as f:
+                f.write(data)
+            done.append(n + ext)
+        if not done:
+            return u"No pictures named %s... (check the slot and name: dump the wardrobe item, e.g. item_top_5)." % stem
+        log(u"Exported %d template picture(s) to %s" % (len(done), out_dir))
+        return u"%d picture(s) in %s:\n%s" % (len(done), out_dir, u"\n".join(sorted(done)))
+
+    def _undress(item):
+        """Take a piece off every outfit that wears it."""
+        slot = getattr(item, "clothes_tab", None)
+        num = getattr(item, "clothes_number", None)
+        if not slot or num is None:
+            return
+        C = getattr(store, "Clothes", None)
+        for k, v in list(vars(store).items()):
+            if C is not None and isinstance(v, C) and getattr(v, "_" + slot, None) == num:
+                setattr(v, "_" + slot, 0)
+                log(u"Took %s %s off the outfit '%s'." % (slot, num, k))
 
     # -- locations -------------------------------------------------------------
 
@@ -411,15 +703,20 @@ init -1000 python in workbench:
             _unlink_location(oid)
         if oid in _quests or type(obj).__name__ == "QuestClass":
             _unlink_quest(obj)
+        if oid in _npcs or type(obj).__name__ == "Npc":
+            _unlink_npc(obj)
         Inv = getattr(store, "Inventory", None)
         for k, v in list(vars(store).items()):
             if Inv is not None and isinstance(v, Inv):
                 v.inv = [e for e in v.inv if not (isinstance(e, list) and e and e[0] is obj)]
                 v.shop_list = [e for e in v.shop_list if not (e is obj or (isinstance(e, list) and e and e[0] is obj))]
-        il = getattr(store, "item_list", None)
-        if isinstance(il, list):
-            while obj in il:
-                il.remove(obj)
+        for lname in ("item_list", "item_clothes_list"):
+            il = getattr(store, lname, None)
+            if isinstance(il, list):
+                while obj in il:
+                    il.remove(obj)
+        if getattr(obj, "clothes", False):
+            _undress(obj)
         p = getattr(store, "player", None)
         if p is not None and obj in getattr(p, "perk_list", []):
             try:

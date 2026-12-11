@@ -68,6 +68,11 @@ init 100 python:
     # workbench.quest("mymod_errand", "An errand", "Ali needs a part.",
     #                 ["Find the part.", "Bring it back."])
     #     (workbench.quest_start("mymod_errand"), then quest_next(...) as each step is done)
+    # workbench.npc("mymod_jess", "Jess", "Moreau", bio="A runner I keep bumping into.",
+    #               where=lambda: "loc_park" if 6 <= t.hour < 9 else None)
+    #     ("Talk to Jess" jumps to `label mymod_jess_talk`; in dialogue: mymod_jess.name "Hi!")
+    # workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/tee_icon.png", "clothes/tee")
+    #     (pictures clothes/tee_base.png, tee_trim.png...; give it with wardrobe.take(workbench.get("mymod_tee")))
     # workbench.random_event("mymod_found_wallet", 100)         end the label with `jump travel`
 
     # ==========================================================================

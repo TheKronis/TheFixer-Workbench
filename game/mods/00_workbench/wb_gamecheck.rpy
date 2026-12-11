@@ -37,12 +37,19 @@ init -1000 python in workbench:
         "Stage": "workbench.quest",
         "Questlog": "workbench.quest",
         "QuestClass": "workbench.quest",
+        "Npc": "workbench.npc",
+        "Clothes": "workbench.clothes",
     }
     GAME_FUNCTIONS = {
         "Time.minute_trigger": "on_minute / on_hour / on_day",
         "WeightedChoice": "workbench.random_event",
         "travel_walk": "walking to mod places",
         "show_notif_popup": "notifications",
+        "npc_here_check": "workbench.npc (where they are)",
+        "get_clothing_filename": "workbench.clothes",
+        "clothing_alpha_transform": "workbench.clothes (see-through)",
+        "top_primary_colour_transform": "workbench.clothes (colours)",
+        "get_outfit_class": "workbench.clothes",
     }
     GAME_LABELS = {
         "travel": "returning to the map after mod scenes",
@@ -61,6 +68,8 @@ init -1000 python in workbench:
         "ali_face_happy": "Ali in the Mods screen",
         "ali_face_worried": "Ali in the Mods screen",
         "action_arrow": "drawer tabs on mod buttons",
+        "action_talk": "talk buttons of mod characters",
+        "pc": "mod clothes (the player's picture)",
     }
     GAME_FILES = {
         "gui/bubble_speech.webp": "Ali's speech bubble",
@@ -74,6 +83,10 @@ init -1000 python in workbench:
         "inv": "items",
         "loc_cur": "workbench.at, locations",
         "dis_cur": "locations",
+        "npc_all": "workbench.npc",
+        "diary_people_list": "workbench.npc",
+        "wardrobe": "workbench.clothes",
+        "item_clothes_list": "workbench.clothes",
     }
 
     def _store_lookup(dotted):

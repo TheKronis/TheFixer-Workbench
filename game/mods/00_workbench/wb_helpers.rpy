@@ -98,6 +98,7 @@ init -1000 python in workbench:
         b.show = show
         b.enabled = enabled
         b.items = []
+        b.group = "action"      # "action": the action bar; "talk": with the game's talk buttons
         return b
 
     def _as_action(action):
@@ -131,9 +132,20 @@ init -1000 python in workbench:
                  dimmed and can't be clicked."""
         b = _make_button(_caller_mod(), icon, tooltip, action, show, enabled)
         _buttons.append(b)
-        if b.mod is not None:
+        if b.mod is not None and not callable(tooltip):
             b.mod.hooks.append(u"adds the action button \"%s\"" % _u(tooltip))
         return b
+
+    def tip(b):
+        """A button's tooltip; it may be a function (e.g. "Talk to " + a name
+        that changes)."""
+        t = b.tooltip
+        if callable(t):
+            try:
+                return _u(t())
+            except Exception:
+                return u""
+        return t
 
     def _call_bool(mod, fn, default=True):
         if fn is None:
@@ -145,8 +157,8 @@ init -1000 python in workbench:
             log(_u(traceback.format_exc()), mod)
             return False
 
-    def visible_buttons():
-        return [b for b in _buttons if b.mod is None or b.mod.enabled and _call_bool(b.mod, b.show)]
+    def visible_buttons(group="action"):
+        return [b for b in _buttons if b.group == group and (b.mod is None or b.mod.enabled and _call_bool(b.mod, b.show))]
 
     # ------------------------------------------------------------------ drawers
     # Some of the game's action buttons have a drawer: a little arrow tab that
@@ -543,6 +555,7 @@ init -999 python in workbench:
     # The shared action-bar buttons and diary lines live in one Workbench
     # screen each, added once through the normal anchors.
     screen_add(anchor="travel_actions", use="workbench_action_buttons")
+    screen_add(anchor="travel_talk", use="workbench_talk_buttons")
     screen_add(anchor="diary_stats", use="workbench_diary_stats")
 
 
@@ -560,12 +573,21 @@ screen workbench_one_button(b, wb_pos=(0, 0)):
         imagebutton auto "action_button_%s":
             sensitive ok
             action [Hide("travel_but_text"), b.action]
-            hovered Show("travel_but_text", text=b.tooltip)
+            hovered Show("travel_but_text", text=workbench.tip(b))
             unhovered Hide("travel_but_text")
 
 
 screen workbench_action_buttons():
-    for b in workbench.visible_buttons():
+    use workbench_button_row(workbench.visible_buttons())
+
+
+# Talk buttons of mod NPCs, next to the game's own talk buttons.
+screen workbench_talk_buttons():
+    use workbench_button_row(workbench.visible_buttons("talk"))
+
+
+screen workbench_button_row(wb_list):
+    for b in wb_list:
         $ wb_items = workbench.visible_items(b)
         frame padding (0, 0) xysize (61, 61) background None:
             use workbench_one_button(b)
