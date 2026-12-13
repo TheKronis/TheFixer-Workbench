@@ -28,7 +28,7 @@ init -1000 python in workbench:
     import renpy
     import store
 
-    VERSION = "0.5.0-beta"
+    VERSION = "0.5.1-beta"
     CORE_ID = "00_workbench"
 
     # Folders inside game/ that belong to the game or the engine, never mods.
@@ -279,6 +279,8 @@ init -1000 python in workbench:
         """Add `use <use>` inside a game screen without copying it.
         after / before: the name of a screen the target screen already `use`s,
                         or dict(keyword=("auto", "patreon_%s")) to match a displayable.
+                        before="start" puts it first, so it's drawn under the
+                        rest of the screen.
         anchor:         a named anchor from anchors.rpy instead of screen + after.
         args:           list of Python expressions (strings) passed to your screen.
         fallback:       "end" adds to the end of the screen if the spot is not found,
@@ -479,7 +481,10 @@ init -1000 python in workbench:
             new = _make_use(loc, use, args)
             spec = before if before is not None else after
             ok = False
-            if spec is not None:
+            if spec == "start":                 # under everything else in the screen
+                ast.children.insert(0, new)
+                ok = True
+            elif spec is not None:
                 ok = _sl_insert(ast, spec, new, before is not None)
             if not ok:
                 if spec is not None and fallback == "skip":

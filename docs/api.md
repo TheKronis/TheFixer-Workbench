@@ -354,6 +354,7 @@ screen mymod_tile():
 
 - `anchor`: a named spot from [Anchors](anchors.md). Prefer this; anchors are kept up to date when the game changes.
 - `screen` + `after` / `before`: a spot by hand. The name of a screen the target screen `use`s (`after="qlog_stats"`), or `dict(keyword=("auto", "patreon_%s"))` to match an element by one of its properties. `workbench.dump_screen()` shows you both.
+- `before="start"`: your screen goes first in the target screen, so the rest of it is drawn on top. Multiplayer uses this to put other players in the room under the action bar.
 - `args`: Python expressions (as strings) passed to your screen: `args=["loc_cur"]`.
 - `fallback`: if the spot isn't found, `"end"` adds your screen at the end of the target screen, `"skip"` adds nothing. Either way it's logged.
 

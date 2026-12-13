@@ -67,7 +67,8 @@ def read_scripts(folder):
 
 
 def python_blocks(source):
-    """(start_line, base_indent, lines) for every `init python` / `python` block."""
+    """(start_line, base_indent, lines, namespace) for every `init python` / `python` block.
+    namespace is the X of `python in X`, or None."""
     lines = source.splitlines()
     i = 0
     while i < len(lines):
@@ -84,7 +85,8 @@ def python_blocks(source):
                 j += 1
             body = [l for l in block if l.strip()]
             base = min(len(l) - len(l.lstrip()) for l in body) if body else head + 4
-            yield i + 1, base, block
+            ns = m.group(5).split()[-1] if m.group(5) else None
+            yield i + 1, base, block, ns
             i = j
         else:
             i += 1
@@ -142,6 +144,8 @@ def check(folder):
                 r.add(WARN, "mod.json", "id \"%s\" should be lowercase letters, digits and _ only (it's also your naming prefix)." % mid)
             if mid:
                 prefix = mid.lower()
+            if data.get("prefix"):
+                prefix = str(data["prefix"]).lower()      # a shorter naming prefix than the id
             if not data.get("game_version"):
                 r.add(TIP, "mod.json", "add \"game_version\" (e.g. \">=%s\") so players get a warning on other versions." % game_version)
         except ValueError as e:
@@ -190,8 +194,10 @@ def check(folder):
                     unprefixed.setdefault(kind, []).append((n, "%s:%d" % (rel, line)))
 
         # functions
-        for start, base, block in python_blocks(src):
+        for start, base, block, ns in python_blocks(src):
             text = "\n".join(block)
+            if ns:
+                continue        # `init python in <ns>`: its own namespace, can't clash
             for k, l in enumerate(block):
                 m = re.match(r"^(\s*)def\s+(\w+)\s*\(", l)
                 if not m or len(m.group(1).expandtabs()) != base:

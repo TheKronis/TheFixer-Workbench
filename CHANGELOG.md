@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1-beta
+
+- `screen_add(..., before="start")` puts a screen first in the target screen, under the rest of it.
+- check_mod: `"prefix"` in `mod.json` for a shorter naming prefix; functions inside `init python in <namespace>` aren't flagged.
+- New: the **Multiplayer** mod (`multiplayer/`), built on Workbench.
+
 ## 0.5.0-beta
 
 - Characters: `npc` adds a character built like the game's own: love and lust, a diary page with portrait and "Location", a "Talk to" button where they are (with a drawer), `<id>_here()`, and `<id>.name "..."` dialogue that adds them to the diary.

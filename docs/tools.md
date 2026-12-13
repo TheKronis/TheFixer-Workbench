@@ -18,6 +18,8 @@ python tools/check_mod.py "TheFixer/game/mods/MyMod"
 
 It works on mods that don't use Workbench too, so you can run it on an existing mod before porting it.
 
+Your naming prefix is your mod's `id`. A long id can name a shorter one: `"prefix": "mp"` in `mod.json`. Functions inside `init python in <namespace>` blocks live in their own namespace and are never flagged.
+
 The checker knows the game's screen and function names from `tools/game_names.json` (names only, from The Fixer 0.3.6.04). Regenerate it after a big game update.
 
 ## package_mod.py

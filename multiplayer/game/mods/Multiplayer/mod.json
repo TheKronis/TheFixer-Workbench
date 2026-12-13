@@ -1,0 +1,12 @@
+{
+  "id": "multiplayer",
+  "name": "Multiplayer",
+  "version": "0.1.0",
+  "author": "Kronis",
+  "description": "Play your own story together: see each other in the same places, chat, wave, and give each other items and money. One player hosts, the others join by address.",
+  "url": "",
+  "prefix": "mp",
+  "game_version": ">=0.3.6",
+  "requires": [],
+  "conflicts": []
+}

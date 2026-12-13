@@ -70,6 +70,8 @@ Read next:
 | [Porting an existing mod](docs/porting.md) | Moving a classic mod onto Workbench |
 | [Tools](docs/tools.md) | Mod checker and packager |
 
+**[Multiplayer](multiplayer/)**, a full mod built on Workbench: see each other in the same places, chat, and give each other items and money while everyone plays their own story.
+
 Example mods:
 
 - [`examples/SpareChange`](examples/SpareChange): an action-bar button, a diary line, a daily reset and a setting, in 30 lines with no screens.
