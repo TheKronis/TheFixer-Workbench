@@ -312,6 +312,31 @@ label mymod_dogs_shift:
 - `hired`: `True` puts the job in the diary from the start. Otherwise the button shows up after `workbench.job_hire(id)`.
 - `workbench.job_quit(id)` ends the job; `workbench.job_shifts(id)` counts shifts worked (for promotions, a raise...).
 
+### `workbench.hairstyle(id, name, art, min_length=2, neck="tied")`
+
+A new hairstyle. The mirror at home cycles through the game's styles (loose, ponytail, bun, pigtails) and then the mods' ones.
+
+```renpy
+init 100 python:
+    workbench.hairstyle("mymod_braid", "Braid", "hair/braid", min_length=3)
+```
+
+The game draws hair in three parts. Two of them change with the style, so those are what you draw:
+
+| Picture | What it is |
+|---|---|
+| `hair/braid_back_3.png`, `_back_4.png` | Behind her: the braid itself, for hair length 3 and 4 |
+| `hair/braid_neck.png` | Around her face and neck, for every length (or `_neck_2.png`... per length) |
+
+- Lengths go 1 to 4 and hair grows a step about every 10 days; a number-less picture (`braid_back.png`) is for every length. 554×980 like the body, drawn in white/grey: the player's hair colour tints it.
+- Without neck pictures she gets the game's tied-back hair, or with `neck="loose"` the loose hair of her length.
+- `min_length`: the mirror skips your style while her hair is shorter.
+- The fringe stays the game's (the mirror's other button), and so do scenes: the game's scene pictures don't change with the style.
+- `workbench.set_hairstyle("mymod_braid")` does her hair from your code; `workbench.hairstyles()` lists the mod styles her hair is long enough for.
+- Outfits still pick their own style (sport: ponytail, swim and work: bun, home: loose); otherwise she wears the one last chosen at the mirror, yours included.
+- If your mod is removed, saves with your style go back to loose hair.
+- `workbench.export_hair_template()` in the console copies the game's hair pictures to draw over.
+
 ### `workbench.npc(id, first, last="", bio="", portrait=None, where=None, talk=None, group="other", colour="#ffffff", female=True, love=10, **kwargs)`
 
 A new character, built like the game's own: love and lust, a page in the diary, a "Talk to" button where they are, and a `<id>_here()` function like `robin_here()`.

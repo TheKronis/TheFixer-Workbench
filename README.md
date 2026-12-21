@@ -42,6 +42,7 @@ init 100 python:
     workbench.drawer_add("npc_robin", "images/gift.png", "Give a gift", mymod_gift)  # a button in Robin's drawer
     workbench.diary_stat("Things done", "[mymod_count]")                  # a line in the diary
     workbench.diary_page("mymod_page", "My mod", "mymod_page_screen")     # a whole diary page
+    workbench.hairstyle("mymod_braid", "Braid", "hair/braid")              # a hairstyle at the mirror
     workbench.on_day(mymod_new_day)                                       # code every new day
     MYMOD_PRICE = workbench.setting("price", "Price", 5, minimum=1)       # an option in the Mods screen
 

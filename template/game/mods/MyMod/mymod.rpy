@@ -75,6 +75,8 @@ init 100 python:
     # workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/tee_icon.png", "clothes/tee")
     #     add scene_look="item_top_19" so the game's scenes (dancing, jobs...) draw it like that top
     #     (pictures clothes/tee_base.png, tee_trim.png...; give it with wardrobe.take(workbench.get("mymod_tee")))
+    # workbench.hairstyle("mymod_braid", "Braid", "hair/braid", min_length=3)
+    #     (pictures hair/braid_back_3.png, braid_back_4.png, braid_neck.png; the mirror at home cycles to it)
     #     hats and gloves too: "hat" (pictures hat_base.png, hat_back_base.png...), "gloves" (gloves_larm_down_base.png...)
     # workbench.random_event("mymod_found_wallet", 100)         end the label with `jump travel`
     # workbench.job("mymod_dogs", "Dog walker", "Walk the dogs.", "loc_park", pay=12, hours=(7, 12))

@@ -7,6 +7,7 @@ init 9999 python in workbench:
     apply_all()
     _install_clothes_layers()
     _install_scene_clothes()
+    _install_hairstyles()
 
     # If the MODS button could not go into the game's menu, put one in the corner.
     if "navigation" not in _screen_hooks:

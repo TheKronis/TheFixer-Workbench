@@ -22,6 +22,7 @@
 #   workbench.job(id, title, description, place, pay, hours, days, shift, scene)  a job
 #   workbench.shop(id, name, place, items, hours, days)  a shop
 #   workbench.clothes(id, slot, name, desc, icon, art, ...)   a new piece of clothing
+#   workbench.hairstyle(id, name, art, min_length=2, neck="tied")  a new hairstyle
 #   workbench.get(id)                             the item/perk object (or None)
 
 init -1000 python in workbench:
@@ -796,6 +797,208 @@ init -1000 python in workbench:
                 return
         conds.append(cond)
 
+    # -- hairstyles ---------------------------------------------------------------
+    #
+    # The game draws hair from settings, not items: player.hair_style ("loose",
+    # "pony", "bun", "pig"; "haven" in the story), the length player.hair_neck
+    # (1-4, it grows: 10 days a step) and the fringe. Two parts depend on the
+    # style: the back (ponytail, bun... behind her: image pc_hair_pony_layer)
+    # and the neck (hair around the face: pc_hair_loose_layer). The fringe is
+    # the same for every style. Scenes don't look at the style.
+    # The mirror at home cycles the styles (hair_cycle); outfits pick one
+    # (set_hair: sport = pony, swim/work = bun, home = loose), else the last
+    # one chosen at the mirror.
+
+    HAIR_GAME_STYLES = ("loose", "pony", "bun", "pig", "haven")
+    HAIR_LAST_IN_CYCLE = "pig"
+    _hairstyles = []           # [(id, info)] in the order mods made them
+
+    def hairstyle(id, name, art, min_length=2, neck="tied"):
+        """A new hairstyle, chosen at the mirror like the game's.
+        name:       what the player sees ("My hair in a braid" style messages use it)
+        art:        the start of your picture files, e.g. "hair/braid" for
+                    hair/braid_back_3.png: the part behind her, for length 3.
+                    Parts: back (behind her) and neck (around her face and
+                    neck); lengths 1-4, or no number for every length
+                    (hair/braid_neck.png). 554x980 like the body, drawn in
+                    white/grey: the player's hair colour tints it.
+        min_length: the shortest hair it can be done with (2 = past the ears)
+        neck:       without neck pictures: "tied" (hair pulled back, like a
+                    ponytail) or "loose" (the game's loose hair)"""
+        mod = _caller_mod()
+        id = _u(id)
+        if id in HAIR_GAME_STYLES:
+            warn(mod, u"hairstyle '%s': that's one of the game's styles; pick another id." % id)
+            return None
+        files = {}
+        try:
+            all_files = renpy.exports.list_files()
+            prefix = _u(art)
+            if mod is not None and not any(f.startswith(prefix + "_") for f in all_files):
+                prefix = mod.path + prefix
+            for f in all_files:
+                if f.startswith(prefix + "_") and f.lower().endswith((".png", ".webp")):
+                    files[f[len(prefix) + 1:].rsplit(".", 1)[0]] = f
+        except Exception:
+            log(_u(traceback.format_exc()), mod)
+        if not any(k.split("_")[0] in ("back", "neck") for k in files):
+            warn(mod, u"hairstyle '%s': no pictures '%s_back_<length>.png' or '%s_neck_<length>.png'." % (id, _u(art), _u(art)))
+        if neck not in ("tied", "loose"):
+            warn(mod, u"hairstyle '%s': neck should be \"tied\" or \"loose\"." % id)
+            neck = "tied"
+        _hairstyles.append((id, dict(mod=mod, name=name, files=files, min_length=int(min_length), neck=neck)))
+        if mod is not None:
+            mod.hooks.append(u"adds the hairstyle \"%s\"" % _u(name))
+        return id
+
+    def hairstyles(available=True):
+        """The mod hairstyles (ids), in cycle order. available: only those the
+        player's hair is long enough for."""
+        out = []
+        for id, info in _hairstyles:
+            if info["mod"] is not None and not info["mod"].enabled:
+                continue
+            if available:
+                try:
+                    if store.player.hair_neck < info["min_length"]:
+                        continue
+                except Exception:
+                    pass
+            out.append(id)
+        return out
+
+    def set_hairstyle(id):
+        """Do the player's hair in this style (and keep it as her usual one)."""
+        store.player.hair_style = id
+        store.player.hair_style_default = id
+
+    def _install_hairstyles():
+        if not _hairstyles:
+            return
+        ims = renpy.display.image.images
+        back, neck = ims.get(("pc_hair_pony_layer",)), ims.get(("pc_hair_loose_layer",))
+        if back is None or neck is None or not hasattr(back, "layers") or not hasattr(neck, "layers"):
+            # 0.3.6.04: the pictures come from functions returning image names.
+            if callable(getattr(store, "get_hair_pony_filename", None)) and callable(getattr(store, "get_hair_back_filename", None)):
+                _install_hairstyles_by_name()
+            else:
+                for id, info in _hairstyles:
+                    warn(info["mod"], u"hairstyle '%s': the game draws hair differently in this version; it won't show." % id)
+            return
+        def first_cond(li, pred=lambda c: True):
+            for L in li.layers:
+                for c in (getattr(L, "conditions", None) or []):
+                    if getattr(c, "condition", None) and pred(c):
+                        return L, c
+            return None, None
+        back_layer, back_tpl = first_cond(back)
+        neck_layer, neck_tpl = first_cond(neck)
+        _, loose_tpl = first_cond(neck, lambda c: u'hair_style == "loose"' in _u(c.condition))
+        for id, info in _hairstyles:
+            files = info["files"]
+            for layer, tpl, part in ((back_layer, back_tpl, "back"), (neck_layer, neck_tpl, "neck")):
+                if layer is None:
+                    continue
+                new = []
+                for n in (1, 2, 3, 4):
+                    if part + "_" + str(n) in files:
+                        new.append((u'player.hair_style == "%s" and player.hair_neck == %d' % (id, n), files[part + "_" + str(n)]))
+                if part in files:
+                    new.append((u'player.hair_style == "%s"' % id, files[part]))
+                for cond_text, fn in reversed(new):
+                    c = copy.copy(tpl)          # keeps the game's colour and placement
+                    c.condition = cond_text
+                    c.image = renpy.exports.displayable(fn)
+                    layer.conditions.insert(0, c)
+            if not any(k.startswith("neck") for k in files) and info["neck"] == "loose" and loose_tpl is not None:
+                c = copy.copy(loose_tpl)
+                c.condition = u'player.hair_style == "%s"' % id
+                neck_layer.conditions.insert(0, c)
+        wrap("hair_cycle", _hair_cycle)
+
+    def _install_hairstyles_by_name():
+        for id, info in _hairstyles:
+            for key, fn in info["files"].items():
+                renpy.exports.image(u"workbench_hair_%s_%s" % (id, key), fn)
+        def pick(part, fallback):
+            p = store.player
+            style = p.hair_style
+            for id, info in _hairstyles:
+                if id != style or (info["mod"] is not None and not info["mod"].enabled):
+                    continue
+                files, n = info["files"], p.hair_neck
+                for key in (u"%s_%d" % (part, n), part):
+                    if key in files:
+                        return u"workbench_hair_%s_%s" % (id, key)
+                return fallback(info, n)
+            return None
+        def back(original, *args, **kwargs):
+            return pick("back", lambda info, n: u"pc_blank") or original(*args, **kwargs)
+        def neck(original, *args, **kwargs):
+            return pick("neck", lambda info, n: (u"pc_hair_loose_%d" % n) if info["neck"] == "loose" else u"pc_hair_tied") \
+                or original(*args, **kwargs)
+        wrap("get_hair_pony_filename", back)
+        wrap("get_hair_back_filename", neck)
+        wrap("hair_cycle", _hair_cycle)
+
+    def _hair_restart_cycle():
+        # The game's cycle goes on from its last style, back to its first.
+        # (0.3.6.57 reads hair_style, 0.3.6.04 hair_style_default: set both.)
+        store.player.hair_style = HAIR_LAST_IN_CYCLE
+        store.player.hair_style_default = HAIR_LAST_IN_CYCLE
+
+    def _hair_cycle(original, *args, **kwargs):
+        """The mirror: after the game's styles come the mods' ones."""
+        p = store.player
+        mine = hairstyles()
+        cur = p.hair_style
+        if p.hair_neck == 1 or not mine:
+            if cur not in HAIR_GAME_STYLES:
+                _hair_restart_cycle()
+            return original(*args, **kwargs)
+        if cur in mine:
+            i = mine.index(cur)
+            if i + 1 < len(mine):
+                return set_hairstyle(mine[i + 1])
+            _hair_restart_cycle()
+            return original(*args, **kwargs)
+        if cur == HAIR_LAST_IN_CYCLE:
+            return set_hairstyle(mine[0])
+        if cur not in HAIR_GAME_STYLES:
+            _hair_restart_cycle()
+        return original(*args, **kwargs)
+
+    def _hair_after_load():
+        """A style from a mod that's gone (or off) goes back to loose hair."""
+        try:
+            p = store.player
+        except Exception:
+            return
+        known = set(HAIR_GAME_STYLES) | set(hairstyles(available=False))
+        for attr in ("hair_style", "hair_style_default"):
+            v = getattr(p, attr, None)
+            if v is not None and v not in known:
+                setattr(p, attr, "loose")
+                log(u"The hairstyle '%s' isn't there any more; back to loose hair." % _u(v))
+
+    def export_hair_template():
+        """Copy the game's hair pictures into workbench_templates/hair/ next to
+        the game's .exe, to draw a hairstyle over: back pictures (pc_hair_pony_*,
+        bun, pig: behind her) and neck pictures (pc_hair_loose_*, tied, pig).
+        Shift+O console."""
+        out_dir = os.path.join(renpy.config.basedir, "workbench_templates", "hair")
+        if not os.path.isdir(out_dir):
+            os.makedirs(out_dir)
+        done = []
+        for f in renpy.exports.list_files():
+            b = f.rsplit("/", 1)[-1]
+            if b.startswith("pc_hair_") and "fringe" not in b and b.lower().endswith((".png", ".webp")):
+                with open(os.path.join(out_dir, b), "wb") as out:
+                    out.write(renpy.exports.file(f).read())
+                done.append(b)
+        log(u"Exported %d hair picture(s) to %s" % (len(done), out_dir))
+        return u"%d picture(s) in %s:\n%s" % (len(done), out_dir, u"\n".join(sorted(done)))
+
     def export_clothes_template(slot, name):
         """Copy the game's own pictures of one piece (e.g. "top", "croptop")
         into workbench_templates/ next to the game's .exe (as the game stores them, usually .webp), to draw
@@ -1190,6 +1393,7 @@ init -1000 python in workbench:
     on_day(_restock_shops)
     renpy.config.after_load_callbacks.append(_content_after_load)
     renpy.config.after_load_callbacks.append(_content_after_load_jobs)
+    renpy.config.after_load_callbacks.append(_hair_after_load)
     renpy.config.start_callbacks.append(lambda: _objects_ready.__setitem__(0, False))
 
 

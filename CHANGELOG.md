@@ -3,6 +3,7 @@
 ## 0.8.0-beta
 
 - Clothes in scenes: `clothes(..., scene_look="item_top_19")` draws a mod piece like a game piece in every scene picture that knows it (dancing, the beach, jobs, photo shoots...); `scene_art={scene: picture}` gives a scene your own picture. `list_scenes(slot)` lists the scenes and what they draw.
+- Hairstyles: `hairstyle(id, name, art)` adds a style to the mirror's cycle, drawn from back and neck pictures per hair length and tinted with her hair colour. `set_hairstyle`, `hairstyles()`, `export_hair_template()`. A save with a removed mod's style goes back to loose hair. Works on 0.3.6.04 and 0.3.6.57.
 
 ## 0.7.0-beta
 
