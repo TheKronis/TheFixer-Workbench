@@ -441,7 +441,7 @@ init -1000 python in workbench:
             n += 1
         return n
 
-    def clothes(id, slot, name, desc, icon, art, value=50, outfits=("daily",), **flags):
+    def clothes(id, slot, name, desc, icon, art, value=50, outfits=("daily",), scene_look=None, scene_art=None, **flags):
         """A new piece of clothing for the wardrobe.
         slot:    "top", "bottom", "outfit", "pants", "bra", "socks", "coat",
                  "bsuit", "hat" or "gloves"
@@ -460,6 +460,13 @@ init -1000 python in workbench:
                          rarm_above, neck, under, larm_cover...
         outfits: the outfit tabs it suits: "school", "daily", "party",
                  "sport", "swim", "home"
+        scene_look: in the game's scene pictures (dancing, the beach, jobs...),
+                 draw it like this game piece of the same slot, e.g.
+                 "item_top_19". Without it, scenes don't draw it at all.
+        scene_art: your own pictures for scenes: {scene image: picture file},
+                 e.g. {"activity_sweep_layeredimage": "clothes/tee_sweep.png"},
+                 drawn in the layer where that scene draws this slot and tinted
+                 like _base. Overrides scene_look in those scenes.
         flags:   what it shows, as in the game's items: skirt, clevage, belly,
                  ass, thong, slutty, braless, pantsless, pokenips,
                  exposed_nips ("pri"...), covers_top, covers_bottom...
@@ -493,7 +500,24 @@ init -1000 python in workbench:
             it.clothes_add_to_list()
             return it
         _register_object(mod, item_name, "clothes", factory, icon)
-        _clothes[id] = dict(mod=mod, slot=slot, number=number, item=item_name, files=files)
+        look = None
+        if scene_look is not None:
+            m = re.match(r"^item_(\w+?)_(\d+)$", _u(scene_look))
+            if not m or m.group(1) != slot:
+                warn(mod, u"clothes '%s': scene_look should be a game %s, like 'item_%s_1'." % (id, slot, slot))
+            else:
+                look = int(m.group(2))
+        arts = {}
+        for scene, pic in (scene_art or {}).items():
+            pic = _u(pic)
+            if mod is not None and not renpy.exports.loadable(pic):
+                pic = mod.path + pic
+            if not renpy.exports.loadable(pic):
+                warn(mod, u"clothes '%s': scene picture '%s' wasn't found." % (id, pic))
+                continue
+            arts[_u(scene)] = pic
+        _clothes[id] = dict(mod=mod, slot=slot, number=number, item=item_name, files=files,
+                            scene_look=look, scene_art=arts)
         if mod is not None:
             mod.hooks.append(u"adds the clothes \"%s\" (%s %d)" % (_u(name), slot, number))
         return item_name
@@ -671,6 +695,106 @@ init -1000 python in workbench:
                 warn(info["mod"], u"clothes '%s': nothing to draw (check the picture names)." % id)
             info["drawn"] = drawn
             _clothes_layers_done.add((id, num))
+
+    def _install_scene_clothes():
+        """Mod clothes in the game's scene pictures: every layered image other
+        than the player's own picture that draws clothes by number."""
+        wanted = [(id, info) for id, info in _clothes.items() if info.get("scene_look") is not None or info.get("scene_art")]
+        if not wanted:
+            return
+        LIm = None
+        scenes = []
+        for key, d in list(renpy.display.image.images.items()):
+            if type(d).__name__ != "LayeredImage" or not hasattr(d, "layers"):
+                continue
+            name = u" ".join(key)
+            if name == "pc" or name.startswith("pc_"):
+                continue        # the player's own picture: done by _install_clothes_layers
+            scenes.append((name, d))
+            if LIm is None:
+                LIm = sys.modules[type(d).__module__]
+        for id, info in wanted:
+            slot, num, look = info["slot"], info["number"], info.get("scene_look")
+            arts = dict(info.get("scene_art") or {})
+            done = []
+            for name, d in scenes:
+                if name in arts:
+                    pic = _scene_pic(slot, arts.pop(name))
+                    layer = _scene_layer(d, slot)
+                    if layer is None:
+                        warn(info["mod"], u"clothes '%s': the scene '%s' doesn't draw clothes." % (id, name))
+                        continue
+                    _insert_condition(layer, LIm.Condition(u"c.%s == %d" % (slot, num), pic))
+                    done.append(name)
+                    continue
+                if look is None:
+                    continue
+                pat = re.compile(r"\bc\.%s == %d\b" % (slot, look))
+                hit = False
+                for L in d.layers:
+                    conds = getattr(L, "conditions", None) or []
+                    for i, cnd in list(enumerate(conds)):
+                        text = _u(getattr(cnd, "condition", None) or u"")
+                        if pat.search(text):
+                            new = copy.copy(cnd)
+                            new.condition = pat.sub(u"c.%s == %d" % (slot, num), text)
+                            conds.insert(conds.index(cnd) + 1, new)
+                            hit = True
+                if hit:
+                    done.append(name)
+            for name in arts:
+                warn(info["mod"], u"clothes '%s': there's no scene picture called '%s'." % (id, name))
+            info["scenes"] = done
+
+    def list_scenes(slot):
+        """For the console: the game's scene pictures that draw clothes of
+        this slot, and which game pieces each one draws (by number, as in
+        item_<slot>_<number>). Pick a scene_look that many scenes know."""
+        out = {}
+        pat = re.compile(r"\bc\.%s == (\d+)\b" % slot)
+        for key, d in list(renpy.display.image.images.items()):
+            name = u" ".join(key)
+            if type(d).__name__ != "LayeredImage" or name == "pc" or name.startswith("pc_"):
+                continue
+            nums = set()
+            for L in getattr(d, "layers", []):
+                for c in (getattr(L, "conditions", None) or []):
+                    nums.update(int(n) for n in pat.findall(_u(getattr(c, "condition", None) or u"")))
+            nums = sorted(n for n in nums if n < 1000)      # the game's own pieces only
+            if nums:
+                out[name] = nums
+        return out
+
+    def _scene_pic(slot, fn):
+        d = renpy.exports.displayable(fn)
+        tr = getattr(store, u"%s_primary_colour_transform" % slot, None)
+        if tr is not None:
+            try:
+                d = tr()(child=d)
+            except Exception:
+                pass
+        return d
+
+    def _scene_layer(d, slot):
+        """The layer of a scene where it draws this slot (the most pieces of it;
+        on a tie the top one), or else where it draws any clothes."""
+        best, best_n, any_layer = None, 0, None
+        for L in d.layers:
+            texts = [_u(getattr(c, "condition", None) or u"") for c in (getattr(L, "conditions", None) or [])]
+            n = sum(1 for t in texts if re.search(r"\bc\.%s\b" % slot, t))
+            if n and n >= best_n:
+                best, best_n = L, n
+            if any(re.search(r"\bc\.(top|bottom|outfit|coat|bra|pants|socks|bsuit|hat|gloves)\b", t) for t in texts):
+                any_layer = L
+        return best or any_layer
+
+    def _insert_condition(layer, cond):
+        conds = layer.conditions
+        for i, c in enumerate(conds):
+            if getattr(c, "condition", None) is None:      # the layer's "else": stay before it
+                conds.insert(i, cond)
+                return
+        conds.append(cond)
 
     def export_clothes_template(slot, name):
         """Copy the game's own pictures of one piece (e.g. "top", "croptop")

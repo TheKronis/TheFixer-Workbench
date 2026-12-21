@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0-beta
+
+- Clothes in scenes: `clothes(..., scene_look="item_top_19")` draws a mod piece like a game piece in every scene picture that knows it (dancing, the beach, jobs, photo shoots...); `scene_art={scene: picture}` gives a scene your own picture. `list_scenes(slot)` lists the scenes and what they draw.
+
 ## 0.7.0-beta
 
 - Diary pages: `diary_page` gives a mod its own page in the diary, under a new **Mods** tab next to the game's tabs (only there while a mod has a page). `open_diary_page(id)` opens it from a button.

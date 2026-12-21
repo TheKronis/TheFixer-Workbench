@@ -385,7 +385,20 @@ label mymod_found_tee:
 
 Arms change pose, and arm pictures follow the pose like the game's: `<art>_larm_<pose>_base.png`, with poses `down` (the usual one), `beer` (holding something), `cover` (covering her chest), and for a gloved hand around a bottle or jar `beerb`, `wine`, `jar`; the right arm has `down`, `beer`, `umb` (umbrella), `coverb`, `coverv`. Missing poses fall back to `down`. `workbench.export_clothes_template("gloves", "fingerless")` shows a full set.
 
-Draw over the game's own pictures so size and position match. `workbench.export_clothes_template("top", "croptop")` in the Shift+O console copies the game's pictures of a piece into `workbench_templates/` next to the game's .exe (the croptop's are 517×980). Any piece works: the name is the part after `pc_<slot>_` in the game's picture names.
+Draw over the game's own pictures so size and position match.
+
+**Scenes.** Many of the game's scene pictures (dancing, the beach, the pub, the cleaning job, photo shoots) draw the player's clothes again, from pictures made for that scene, and only for the pieces the game expects there. A mod piece isn't drawn there unless you say how:
+
+```renpy
+init 100 python:
+    workbench.clothes("mymod_tee", "top", "Band tee", "...", "clothes/tee_icon.png", "clothes/tee",
+                      scene_look="item_top_19",                                         # draw it like this game top in scenes
+                      scene_art={"activity_sweep_layeredimage": "clothes/tee_sweep.png"})  # or your own picture for one scene
+```
+
+- `scene_look`: a game piece of the same slot. In every scene that knows that piece, yours is drawn with its pictures. `workbench.list_scenes("top")` in the console lists the scenes and the pieces each one draws, to pick one that many scenes know.
+- `scene_art`: `{scene picture: your picture}`, drawn in the layer where that scene draws this slot, tinted with the primary colour like `_base`. Draw it over a screenshot of the scene so it fits. It wins over `scene_look` in that scene.
+- Scenes that check only *whether* pants or socks are worn draw yours as the game's generic pair, with nothing to set. `workbench.export_clothes_template("top", "croptop")` in the Shift+O console copies the game's pictures of a piece into `workbench_templates/` next to the game's .exe (the croptop's are 517×980). Any piece works: the name is the part after `pc_<slot>_` in the game's picture names.
 
 `workbench.get("mymod_tee")` is the item (for `wardrobe.take`, `inv.qty`...). Its game name is `item_<slot>_<number>`; Workbench picks the number from your id, so it's the same every time and in every save.
 

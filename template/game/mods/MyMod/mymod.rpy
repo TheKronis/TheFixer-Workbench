@@ -73,6 +73,7 @@ init 100 python:
     #               where=lambda: "loc_park" if 6 <= t.hour < 9 else None)
     #     ("Talk to Jess" jumps to `label mymod_jess_talk`; in dialogue: mymod_jess.name "Hi!")
     # workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/tee_icon.png", "clothes/tee")
+    #     add scene_look="item_top_19" so the game's scenes (dancing, jobs...) draw it like that top
     #     (pictures clothes/tee_base.png, tee_trim.png...; give it with wardrobe.take(workbench.get("mymod_tee")))
     #     hats and gloves too: "hat" (pictures hat_base.png, hat_back_base.png...), "gloves" (gloves_larm_down_base.png...)
     # workbench.random_event("mymod_found_wallet", 100)         end the label with `jump travel`
