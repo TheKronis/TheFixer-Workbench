@@ -6,6 +6,7 @@
 - Shops: `shop` adds a shop of your own at a place, opened in the game's shop screen, with opening hours and days, restocked every morning. `shop_add` works on mod shops and with mod clothes.
 - Clothes: hats and gloves, and parts drawn elsewhere on the body (behind the hair, sleeves on each arm), with the game's arm poses. On 0.3.6.57 Workbench uses the game's own drawing of clothes numbered 1000 and up.
 - Coffee Run example: the barista job and the café counter.
+- Multiplayer 0.1.1: works with The Fixer 0.3.6.57 (tooltips). Needs Workbench 0.5.2 or newer.
 
 ## 0.5.2-beta
 

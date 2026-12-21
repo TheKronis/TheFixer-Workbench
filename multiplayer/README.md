@@ -9,7 +9,7 @@ Play your own story, together. Everyone keeps their own save and their own story
 
 Quests and the story stay your own: The Fixer is written for one main character, so each player plays theirs.
 
-Needs **Workbench 0.5.1 or newer**.
+Needs **Workbench 0.5.2 or newer**. Works with The Fixer 0.3.6.04 and 0.3.6.57.
 
 ## Install
 
