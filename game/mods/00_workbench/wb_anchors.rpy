@@ -27,9 +27,29 @@ define workbench_anchors = {
     # The row of location tiles (Bus stop, Kitchen...).
     "travel_locations":   ("travel_screen", "travel_screen_locs", "after"),
 
+    # The minutes and date in the top bar ("37 Monday 24 Winter", after the
+    # hour and ":"). Replace it to show your own date: screen_replace(anchor=
+    # "hud_date", use="my_date"). In the cell at the Haven the game shows
+    # "??" instead and your screen isn't used. Style your text with
+    # style "workbench_hud_text" to look like the game's.
+    "hud_date":           ("right_menu", {"text_prefix": ("[t.minute", "[currMinutes]")}, "after"),
+
     # Diary (qlog) tabs.
     "diary_bio":          ("qlog", "qlog_bio", "after"),
     "diary_stats":        ("qlog", "qlog_stats", "after"),
     "diary_people":       ("qlog", "qlog_people", "after"),
     "diary_quests":       ("qlog", "qlog_questlog", "after"),
+
+    # The row of diary tab buttons, before the close button: Workbench puts
+    # its "Mods" tab here (see workbench.diary_page).
+    "diary_tabs":         ("qlog", "diary_button_close", "before"),
+    # Under the diary's frame, over its background: where a diary page goes.
+    "diary_page":         ("qlog", {"positional": '"diary_ui_frame"'}, "before"),
 }
+
+# The top bar's text, as the game draws the time and date.
+style workbench_hud_text:
+    font "BRLNSB.TTF"
+    size 42
+    color "#f7f7f7"
+    yalign 0.5

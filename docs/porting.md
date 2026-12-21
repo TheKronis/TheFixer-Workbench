@@ -73,7 +73,22 @@ init 100 python:
     workbench.wrap("pc_set_outfit", mymod_set_outfit)
 ```
 
-Hand-made wraps (`orig = game_tick; def game_tick(): ...; return orig()`) already chain properly. Moving them to `workbench.wrap` is a nice-to-have: they're applied last, so they survive other mods redefining the function.
+Hand-made wraps (`orig = game_tick; def game_tick(): ...; return orig()`, or `orig = PlayerStats.preg_day; PlayerStats.preg_day = mine`) already chain properly. Moving them to `workbench.wrap` is a nice-to-have: they're applied last, so they survive other mods redefining the function.
+
+### Other hand-made hooks, and what replaces them
+
+| In a classic mod | With Workbench |
+|---|---|
+| `Klass.method = mine` (keeping the old one to call) | `workbench.wrap("Klass.method", fn)` |
+| `rent_tick = my_rent_tick` (a full replacement) | `workbench.wrap("rent_tick", fn)`, not calling `original` |
+| `Time.month = property(...)` | `workbench.wrap("Time.month", fn)` (properties work) |
+| `config.start_callbacks.append(fn)` / `after_load_callbacks` | `workbench.on_start(fn)` / `workbench.on_load(fn)` |
+| A screen in `config.overlay_screens` with a button at a fixed spot | `workbench.action_button(...)` in the action bar |
+| A status window opened from such a button | `workbench.diary_page(...)`: a page in the diary's Mods tab |
+| An overlay that paints over part of the game's UI | `workbench.screen_replace(anchor=..., use=...)` |
+| A constant players are told to edit in the .rpy | `workbench.setting(...)`, changed in the Mods screen |
+
+Plain Ren'Py stays as it is: `default`, `image`, your own screens and labels work the same inside `game/mods/YourMod/`.
 
 ## Step 5: saves
 

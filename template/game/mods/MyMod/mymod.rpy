@@ -39,6 +39,7 @@ init 100 python:
 
     # A line on the diary's Stats page. [brackets] show a variable's value.
     workbench.diary_stat("My Mod used", "[mymod_times_used] times")
+    # A whole page in the diary (under the "Mods" tab): workbench.diary_page("mymod_page", "My Mod", "my_screen")
 
     # Code that runs as time passes. on_hour / on_day run once for every
     # hour / day, even when the player sleeps through several.

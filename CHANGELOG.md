@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0-beta
+
+- Diary pages: `diary_page` gives a mod its own page in the diary, under a new **Mods** tab next to the game's tabs (only there while a mod has a page). `open_diary_page(id)` opens it from a button.
+- `wrap` works on properties (`"Time.month"`, `"Time.wkday"`...): `fn(original, self)` for reading, `setter=fn(original, self, value)` for setting.
+- New anchor `hud_date`: the minutes and date in the top bar, for `screen_replace`. The style `workbench_hud_text` matches the game's top-bar text on 0.3.6.04 and 0.3.6.57.
+- New text matcher for screen spots: `{"text_prefix": ...}`.
+- `check_game()` no longer reports an anchor as missing after a mod replaced it.
+- Porting guide: a table of hand-made hooks (method swaps, overlays, start callbacks) and their Workbench versions.
+- Coffee Run example 1.2.0: a "Café" diary page.
+
 ## 0.6.0-beta
 
 - Jobs: `job` adds a job to the diary's Jobs list with a "Work a shift" button at the workplace during work hours: pay (fixed or with tips), hours passing, tiredness, one shift a day, an optional scene. `job_hire`, `job_quit`, `job_shifts`.

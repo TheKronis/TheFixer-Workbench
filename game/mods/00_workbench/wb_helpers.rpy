@@ -405,6 +405,49 @@ init -1000 python in workbench:
         if s.mod is not None:
             s.mod.hooks.append(u"adds \"%s\" to the diary's stats page" % _u(title))
 
+    # ------------------------------------------------------------------ diary pages
+    # Mods' own diary pages all live under one "Mods" tab (the diary's tab row
+    # only has room for one more button), with a title row to pick the page.
+
+    DIARY_TAB = 1000       # stats_screen_tab value of the Mods tab
+
+    class _Page(object):
+        pass
+
+    _pages = []
+
+    def diary_page(id, title, screen, show=None):
+        """A page of your own in the diary, under its "Mods" tab.
+        title:  the page's name in the row of mod pages
+        screen: your screen, drawn in the diary's page area (about 770x720,
+                its top left corner is where the game's page headings start)
+        show:   a function; the page is only listed while it returns True"""
+        pg = _Page()
+        pg.mod = _caller_mod()
+        pg.id, pg.title, pg.screen, pg.show = id, title, screen, show
+        _pages.append(pg)
+        if pg.mod is not None:
+            pg.mod.hooks.append(u"adds the diary page \"%s\"" % _u(title))
+        return id
+
+    def visible_diary_pages():
+        return [pg for pg in _pages
+                if (pg.mod is None or pg.mod.enabled) and _call_bool(pg.mod, pg.show)
+                and renpy.exports.has_screen(pg.screen)]
+
+    def diary_page_current():
+        pages = visible_diary_pages()
+        want = getattr(store, "workbench_diary_page", None)
+        for pg in pages:
+            if pg.id == want:
+                return pg
+        return pages[0] if pages else None
+
+    def open_diary_page(id):
+        """An action that opens the diary at your page."""
+        return [store.SetVariable("workbench_diary_page", id), store.SetVariable("stats_screen_tab", DIARY_TAB),
+                store.Show("qlog")]
+
     def visible_stats():
         rv = []
         for s in _stats:
@@ -593,6 +636,8 @@ init -999 python in workbench:
     screen_add(anchor="travel_actions", use="workbench_action_buttons")
     screen_add(anchor="travel_talk", use="workbench_talk_buttons")
     screen_add(anchor="diary_stats", use="workbench_diary_stats")
+    screen_add(anchor="diary_tabs", use="workbench_diary_tab", fallback="skip")
+    screen_add(anchor="diary_page", use="workbench_diary_pages", fallback="skip")
 
 
 # One button in the game's style: dark circle, white icon, pink ring.
@@ -653,6 +698,32 @@ screen workbench_drawer_items:
         use workbench_one_button(b, (0, wb_y))
         $ wb_y += amount
 
+
+default workbench_diary_page = None
+
+screen workbench_diary_tab():
+    if workbench.visible_diary_pages():
+        use diary_button("workbench", "Mods", workbench.DIARY_TAB)
+
+screen workbench_diary_pages():
+    if stats_screen_tab == workbench.DIARY_TAB:
+        $ wb_pages = workbench.visible_diary_pages()
+        $ wb_cur = workbench.diary_page_current()
+        fixed pos (875, 200) xysize (780, 820):
+            if wb_cur is None:
+                text "No mod has a diary page." font "BRLNSB.TTF" size 30 color "#9a9a9a"
+            else:
+                hbox spacing 30:
+                    for wb_pg in wb_pages:
+                        textbutton workbench.q(wb_pg.title):
+                            padding (0, 0)
+                            text_font "BRLNSB.TTF"
+                            text_size 40
+                            text_color ("#ffffff" if wb_pg is wb_cur else "#7a7a7a")
+                            text_hover_color "#e066a3"
+                            action SetVariable("workbench_diary_page", wb_pg.id)
+                fixed pos (0, 80) xysize (780, 720):
+                    use expression wb_cur.screen
 
 screen workbench_diary_stats():
     $ wb_rows = workbench.visible_stats()

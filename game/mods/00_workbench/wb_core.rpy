@@ -28,7 +28,7 @@ init -1000 python in workbench:
     import renpy
     import store
 
-    VERSION = "0.6.0-beta"
+    VERSION = "0.7.0-beta"
     CORE_ID = "00_workbench"
 
     # Folders inside game/ that belong to the game or the engine, never mods.
@@ -269,12 +269,15 @@ init -1000 python in workbench:
             # Registered after the final pass (from runtime code): apply right away.
             _apply_one(_pending[-1])
 
-    def wrap(target, fn):
+    def wrap(target, fn, setter=None):
         """Wrap a function or method. `target` is a name in the game's store, like
         "game_tick", or "Class.method", like "Clothes.inappropriate_check".
         `fn` is called as fn(original, *args, **kwargs) and should usually call
-        original(*args, **kwargs) and return its result."""
-        _register("wrap", (target, fn))
+        original(*args, **kwargs) and return its result.
+        Properties ("Time.month") work too: fn(original, self) wraps reading it,
+        and setter=fn(original, self, value) wraps setting it. fn=None leaves
+        reading as it is."""
+        _register("wrap", (target, fn, setter))
 
     def screen_add(screen=None, use=None, after=None, before=None, anchor=None,
                    args=None, fallback="end"):
@@ -371,7 +374,7 @@ init -1000 python in workbench:
             obj = getattr(obj, p)
         return obj, parts[-1]
 
-    def _apply_wrap(mod, loc, target, fn):
+    def _apply_wrap(mod, loc, target, fn, setter=None):
         try:
             owner, attr = _resolve(target)
         except AttributeError:
@@ -388,6 +391,9 @@ init -1000 python in workbench:
                     break
             if original is None:
                 warn(mod, u"wrap: '%s' does not exist in this game version. That part of the mod is off." % target)
+                return
+            if isinstance(original, property):
+                _wrap_property(mod, owner, attr, target, original, fn, setter)
                 return
             if isinstance(original, (staticmethod, classmethod)):
                 kind = type(original)
@@ -416,6 +422,23 @@ init -1000 python in workbench:
         if mod:
             mod.hooks.append(u"wraps %s()" % target)
 
+    def _wrap_property(mod, owner, attr, target, prop, fn, setter):
+        fget, fset, fdel = prop.fget, prop.fset, prop.fdel
+        if fn is not None and fget is not None:
+            inner_get = fget
+            def fget(self):
+                return fn(lambda: inner_get(self), self)
+        if setter is not None:
+            inner_set = prop.fset
+            def fset(self, value):
+                if inner_set is None:
+                    raise AttributeError("can't set attribute")
+                return setter(lambda v: inner_set(self, v), self, value)
+        setattr(owner, attr, property(fget, fset, fdel, prop.__doc__))
+        _wrapped.setdefault(target, []).append(mod)
+        if mod:
+            mod.hooks.append(u"wraps the property %s" % target)
+
     _wrapped = {}          # target -> [mods], for the report
     _screen_hooks = {}     # screen name -> [(mod, use)]
     _modified_screens = set()
@@ -433,6 +456,14 @@ init -1000 python in workbench:
             return isinstance(node, slast.SLUse) and node.target == spec["use"]
         if isinstance(spec, dict) and "positional" in spec:
             return any((p or "").strip() == spec["positional"] for p in (getattr(node, "positional", None) or []))
+        if isinstance(spec, dict) and "text_prefix" in spec:
+            # A displayable (usually text) whose first argument starts with one
+            # of these, e.g. the HUD's "[t.minute:0=2] [t.wkday]...".
+            prefixes = spec["text_prefix"]
+            if isinstance(prefixes, basestring):
+                prefixes = (prefixes,)
+            return any((p or "").strip().lstrip("_(").strip("\"'u").startswith(tuple(prefixes))
+                       for p in (getattr(node, "positional", None) or []))
         return False
 
     def _sl_insert(block, spec, new, before):

@@ -99,6 +99,10 @@ init 100 python:
 
     workbench.diary_stat("Coffees drunk", "[coffeerun_cups]")
 
+    # A page of its own in the diary (under the Mods tab), once the player knows the café.
+    workbench.diary_page("coffeerun_page", "Café", "coffeerun_diary_page",
+                         show=lambda: coffeerun_cafe.visited)
+
 
 label coffeerun_flyer:
     "A guy in an apron presses a flyer into my hand. \"New café, just off the main street. First one's free!\""
@@ -151,3 +155,15 @@ label coffeerun_shift:
     if workbench.job_shifts("coffeerun_barista") >= 3:
         coffeerun_theo.name "You're getting fast at this."
     return
+
+
+screen coffeerun_diary_page():
+    vbox spacing 14:
+        text "Corner café" font "BRLNSB.TTF" size 40
+        text "Open every day. Theo is behind the counter in the mornings." size 26
+        null height 10
+        text "Coffees drunk: [coffeerun_cups]" size 26
+        if coffeerun_buzz_hours:
+            text "Caffeine buzz: [coffeerun_buzz_hours] more hour(s)" size 26
+        if workbench.quest_active("coffeerun_barista") or workbench.job_shifts("coffeerun_barista"):
+            text "Shifts as a barista: [workbench.job_shifts('coffeerun_barista')]" size 26

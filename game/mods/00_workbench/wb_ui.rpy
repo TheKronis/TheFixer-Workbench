@@ -115,6 +115,7 @@ init -999 python in workbench:
 
 init -999:
     image workbench_mods_idle = workbench.img("mods_idle.png")
+    image diary_button_icon_workbench = workbench.img("diary_button_icon_workbench.png")
 
     # Text styles copied from the look of the game's diary.
     style workbench_heading is default:

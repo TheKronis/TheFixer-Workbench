@@ -109,7 +109,8 @@ init -1000 python in workbench:
 
         for anchor, (screen, spot, where) in sorted(store.workbench_anchors.items()):
             sc = renpy.display.screen.get_screen_variant(screen)
-            ok = sc is not None and getattr(sc, "ast", None) is not None and _sl_find(sc.ast, spot) is not None
+            ok = sc is not None and getattr(sc, "ast", None) is not None and (
+                _sl_find(sc.ast, spot) is not None or (screen, repr(spot)) in _replaced_spots)
             add(ok, "anchor", anchor, u"%s %s %r" % (screen, where, spot))
 
         # Tooltips: the screen travel_but_text (0.3.6.04) or TravelTooltip (0.3.6.57)

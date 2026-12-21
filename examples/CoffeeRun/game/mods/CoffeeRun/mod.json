@@ -1,7 +1,7 @@
 {
   "id": "coffeerun",
   "name": "Coffee Run",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Workbench examples",
   "description": "A new corner café off the commercial district: takeaway coffee at its own counter, a caffeine buzz, Theo the barista, a quest to become a regular, and a barista job. An example mod for Workbench.",
   "game_version": ">=0.3.6"

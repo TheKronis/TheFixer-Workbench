@@ -74,6 +74,25 @@ init 100 python:
 
 `value` is a string with `[variables]`, or a function returning the text.
 
+### `workbench.diary_page(id, title, screen, show=None)`
+
+A page of your own in the diary. All mods' pages live under one **Mods** tab (a puzzle piece next to the game's tabs), with a row of page titles to switch between them.
+
+```renpy
+screen mymod_body_page():
+    vbox spacing 12:
+        text "Body" font "BRLNSB.TTF" size 40
+        text "Hydration: [mymod_water]%" size 26
+
+init 100 python:
+    workbench.diary_page("mymod_body", "Body", "mymod_body_page")
+```
+
+- `screen`: drawn in the diary's page area, about 770×720. Fonts that match the diary: `"BRLNSB.TTF"` size 40 for headings, the default font size 26 for text.
+- `show`: a function; the page is only listed while it returns True (e.g. `lambda: mymod_unlocked`).
+- `workbench.open_diary_page("mymod_body")` is an action that opens the diary at your page, for a button elsewhere.
+- The Mods tab only appears while at least one page is listed.
+
 ### `workbench.on_minute(fn)` · `on_hour(fn)` · `on_day(fn)`
 
 Code that runs as game time passes.
@@ -490,7 +509,7 @@ Every jump and call to `label` goes to `replacement` instead. This replaces a wh
 
 ## Functions
 
-### `workbench.wrap(target, fn)`
+### `workbench.wrap(target, fn, setter=None)`
 
 Wraps a game function or method. `fn(original, *args, **kwargs)` runs instead; call `original` to run the game's version.
 
@@ -507,6 +526,21 @@ init 100 python:
 - `target`: a name in the game's store (`"game_tick"`), or `"Class.method"` (`"Clothes.inappropriate_check"`). For methods, `self` comes after `original`: `def fn(original, self, ...)`.
 - Several mods can wrap the same function; each one's `original` is the previous wrapper, so all of them run.
 - Change the arguments or the return value to change behaviour. Only skip calling `original` when you really mean to replace the game's code, because the wrappers of mods before yours are skipped too.
+
+**Properties.** Some of the game's values are properties: they look like plain values (`t.month`, `t.wkday`, `t.minute`) but run code. Wrap them the same way; `original()` gives the game's value:
+
+```renpy
+init 100 python:
+    # Every Winter is Spring now.
+    workbench.wrap("Time.month", lambda original, self: "Spring" if original() == "Winter" else original())
+
+    # Setting the value: setter=fn(original, self, value); original(value) sets it the game's way.
+    def mymod_slow_clock(original, self, minutes):
+        original(minutes // 2)
+    workbench.wrap("Time.minute", None, setter=mymod_slow_clock)     # None: reading stays as it is
+```
+
+Careful with values the story checks: `t.wkday` decides school days and shop hours. To only *show* something else, change the screen instead (for the date in the top bar: the `hud_date` [anchor](anchors.md)).
 
 ---
 
