@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1-beta
+
+- Fix: with a mod hairstyle, the diary's picture of her and about 36 scenes stopped with "Not a displayable: None" (they only have hair pictures for the game's styles). A mod style is now drawn there as its `scene_look` (`hairstyle(..., scene_look="bun")`, loose by default), and a removed mod's style as loose.
+
 ## 0.8.0-beta
 
 - Clothes in scenes: `clothes(..., scene_look="item_top_19")` draws a mod piece like a game piece in every scene picture that knows it (dancing, the beach, jobs, photo shoots...); `scene_art={scene: picture}` gives a scene your own picture. `list_scenes(slot)` lists the scenes and what they draw.

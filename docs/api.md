@@ -312,7 +312,7 @@ label mymod_dogs_shift:
 - `hired`: `True` puts the job in the diary from the start. Otherwise the button shows up after `workbench.job_hire(id)`.
 - `workbench.job_quit(id)` ends the job; `workbench.job_shifts(id)` counts shifts worked (for promotions, a raise...).
 
-### `workbench.hairstyle(id, name, art, min_length=2, neck="tied")`
+### `workbench.hairstyle(id, name, art, min_length=2, neck="tied", scene_look="loose")`
 
 A new hairstyle. The mirror at home cycles through the game's styles (loose, ponytail, bun, pigtails) and then the mods' ones.
 
@@ -331,7 +331,8 @@ The game draws hair in three parts. Two of them change with the style, so those 
 - Lengths go 1 to 4 and hair grows a step about every 10 days; a number-less picture (`braid_back.png`) is for every length. 554×980 like the body, drawn in white/grey: the player's hair colour tints it.
 - Without neck pictures she gets the game's tied-back hair, or with `neck="loose"` the loose hair of her length.
 - `min_length`: the mirror skips your style while her hair is shorter.
-- The fringe stays the game's (the mirror's other button), and so do scenes: the game's scene pictures don't change with the style.
+- The fringe stays the game's (the mirror's other button).
+- `scene_look`: the diary's picture of her and about 36 scenes draw the back hair with their own pictures, which exist only for the game's styles. There your style is drawn as this one: `"loose"`, `"pony"`, `"bun"` or `"pig"`.
 - `workbench.set_hairstyle("mymod_braid")` does her hair from your code; `workbench.hairstyles()` lists the mod styles her hair is long enough for.
 - Outfits still pick their own style (sport: ponytail, swim and work: bun, home: loose); otherwise she wears the one last chosen at the mirror, yours included.
 - If your mod is removed, saves with your style go back to loose hair.

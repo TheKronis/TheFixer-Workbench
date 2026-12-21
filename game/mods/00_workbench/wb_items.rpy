@@ -813,7 +813,7 @@ init -1000 python in workbench:
     HAIR_LAST_IN_CYCLE = "pig"
     _hairstyles = []           # [(id, info)] in the order mods made them
 
-    def hairstyle(id, name, art, min_length=2, neck="tied"):
+    def hairstyle(id, name, art, min_length=2, neck="tied", scene_look="loose"):
         """A new hairstyle, chosen at the mirror like the game's.
         name:       what the player sees ("My hair in a braid" style messages use it)
         art:        the start of your picture files, e.g. "hair/braid" for
@@ -824,7 +824,11 @@ init -1000 python in workbench:
                     white/grey: the player's hair colour tints it.
         min_length: the shortest hair it can be done with (2 = past the ears)
         neck:       without neck pictures: "tied" (hair pulled back, like a
-                    ponytail) or "loose" (the game's loose hair)"""
+                    ponytail) or "loose" (the game's loose hair)
+        scene_look: the game's style it's drawn as in scenes and the diary's
+                    picture of her, which have pictures only for the game's
+                    styles: "loose", "pony", "bun" or "pig".
+        """
         mod = _caller_mod()
         id = _u(id)
         if id in HAIR_GAME_STYLES:
@@ -846,7 +850,11 @@ init -1000 python in workbench:
         if neck not in ("tied", "loose"):
             warn(mod, u"hairstyle '%s': neck should be \"tied\" or \"loose\"." % id)
             neck = "tied"
-        _hairstyles.append((id, dict(mod=mod, name=name, files=files, min_length=int(min_length), neck=neck)))
+        if scene_look not in ("loose", "pony", "bun", "pig"):
+            warn(mod, u"hairstyle '%s': scene_look should be \"loose\", \"pony\", \"bun\" or \"pig\"." % id)
+            scene_look = "loose"
+        _hairstyles.append((id, dict(mod=mod, name=name, files=files, min_length=int(min_length), neck=neck,
+                                     scene_look=scene_look)))
         if mod is not None:
             mod.hooks.append(u"adds the hairstyle \"%s\"" % _u(name))
         return id
@@ -872,7 +880,37 @@ init -1000 python in workbench:
         store.player.hair_style = id
         store.player.hair_style_default = id
 
+    def _hair_scene_style():
+        """The game style scenes should draw: a mod style's scene_look, loose
+        for a style nobody knows (a removed mod), else the style itself."""
+        style = store.player.hair_style
+        if style in HAIR_GAME_STYLES:
+            return style
+        for id, info in _hairstyles:
+            if id == style:
+                return info["scene_look"]
+        return "loose"
+
+    def _hair_as_game_style(original, *args, **kwargs):
+        # Scenes and the diary picture only have the game's styles: draw a
+        # mod style as its scene_look. (Without this the game finds no
+        # picture for a new style and stops with "Not a displayable: None".)
+        p = store.player
+        real = p.hair_style
+        look = _hair_scene_style()
+        if look == real:
+            return original(*args, **kwargs)
+        p.hair_style = look
+        try:
+            return original(*args, **kwargs)
+        finally:
+            p.hair_style = real
+
     def _install_hairstyles():
+        # Scenes: always, so a save with a removed mod's style can't break them.
+        for fn in ("get_hair_back_cg_filename", "get_hair_front_cg_filename"):
+            if callable(getattr(store, fn, None)):
+                wrap(fn, _hair_as_game_style)
         if not _hairstyles:
             return
         ims = renpy.display.image.images
