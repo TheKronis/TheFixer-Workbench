@@ -491,6 +491,7 @@ The game ships with developer mode on, so **Shift+O** opens Ren'Py's console in 
 | `workbench.list_shops()` | The game's shops, for `shop_add`. |
 | `workbench.list_event_pickers()` | The places random events are picked for, for `random_event`. |
 | `workbench.export_clothes_template(slot, name)` | Copies the game's pictures of a clothing piece into `workbench_templates/`, to draw yours over. |
+| `workbench.tip_on(text)` / `tip_off()` / `tip_clear()` | Tooltip actions for your own buttons (`hovered` / `unhovered` / first in `action`), the way the game's buttons show them, on any game version. |
 | `workbench.check_game()` | After a game update: every screen, class, label and image Workbench relies on, and which are missing. Load a save first to also check the game data. Also runs by itself when the game version changes, and anything missing shows on Workbench in the Mods screen. |
 | `workbench.mods` | Every mod found: `name`, `version`, `enabled`, `hooks`, `warnings`. |
 

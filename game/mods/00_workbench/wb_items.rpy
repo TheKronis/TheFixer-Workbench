@@ -566,7 +566,7 @@ init -1000 python in workbench:
         for e in info.get("entry", []):
             eo = getattr(store, e, None)
             ed = getattr(eo, "district", None)
-            if eo is not None and ed is not None and (e in dis._locs or ed is dis):
+            if eo is not None and ed is not None and (e in dis._locs or eo in dis._locs or ed is dis):
                 return ed
         top, seen = dis, set()
         while id(top) not in seen:
@@ -595,14 +595,20 @@ init -1000 python in workbench:
         store.workbench_save_places[oid] = list(info["entry"])
         targets = [dis] + [d for d in _districts() if dis in (getattr(d, "sub_districts", None) or [])]
         for d in targets:
-            if oid not in d._locs:
-                d._locs.append(oid)
+            # 0.3.6.04 lists places by name, 0.3.6.57 by object: match the list.
+            if any(isinstance(x, basestring) for x in d._locs) or not d._locs:
+                entry = oid
+            else:
+                entry = loc
+            if not any(x == oid or x is loc for x in d._locs):
+                d._locs.append(entry)
 
     def _unlink_location(oid):
         obj = getattr(store, oid, None)
         for d in _districts():
-            while oid in d._locs:
-                d._locs.remove(oid)
+            keep = [x for x in d._locs if not (x == oid or x is obj or getattr(x, "name", None) == oid)]
+            if len(keep) != len(d._locs):
+                d._locs[:] = keep
         info = _locations.get(oid) or {}
         saved = (getattr(store, "workbench_save_places", None) or {})
         back = None

@@ -34,9 +34,9 @@ screen mymod_button():
         add (MYMOD_DIR + "images/backdrop.png") anchor (0.5, 0.5) align (0.5, 0.5)  # dark circle: black, 75% opacity
         add (MYMOD_DIR + "images/icon.png") anchor (0.5, 0.5) align (0.5, 0.5)      # 57 px, white symbol
         imagebutton auto "action_button_%s":
-            action [Hide("travel_but_text"), Function(mymod_use)]
-            hovered Show("travel_but_text", text="What this does")
-            unhovered Hide("travel_but_text")
+            action [workbench.tip_clear(), Function(mymod_use)]
+            hovered workbench.tip_on("What this does")
+            unhovered workbench.tip_off()
 ```
 
 **Text:** headings use `font "BRLNSB.TTF"` (Berlin Sans, size 30-42), body text is the default font at size 22-24, grey `#9a9a9a` for small print, pink `#e066a3` as the accent.

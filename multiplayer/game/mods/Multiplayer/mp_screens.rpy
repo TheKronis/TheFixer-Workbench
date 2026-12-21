@@ -107,9 +107,9 @@ screen mp_room():
                     idle Transform(mp_pic, zoom=1.55)
                     hover Transform(mp_pic, zoom=1.55, matrixcolor=BrightnessMatrix(0.08))
                     focus_mask True
-                    action Show("mp_player_menu", pid=mp_p["id"])
-                    hovered Show("travel_but_text", text=mp.name_of(mp_p["id"]))
-                    unhovered Hide("travel_but_text")
+                    action [workbench.tip_clear(), Show("mp_player_menu", pid=mp_p["id"])]
+                    hovered workbench.tip_on(mp.name_of(mp_p["id"]))
+                    unhovered workbench.tip_off()
                 frame:
                     background Solid("#16131cc0")
                     padding (12, 4)

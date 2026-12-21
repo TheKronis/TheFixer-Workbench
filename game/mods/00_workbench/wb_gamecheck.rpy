@@ -14,7 +14,7 @@
 
 init -1000 python in workbench:
 
-    TESTED_GAME_VERSION = "0.3.6.04"
+    TESTED_GAME_VERSION = "0.3.6.57"     # also checked: 0.3.6.04
 
     # name -> what Workbench uses it for
     GAME_SCREENS = {
@@ -22,7 +22,6 @@ init -1000 python in workbench:
         "_exception": "the crash panel",
         "travel_screen": "action buttons, location tiles",
         "travel_button": "location tiles for mod places",
-        "travel_but_text": "tooltips of mod buttons",
         "qlog": "diary lines and pages",
         "qlog_questlog": "mod quests in the diary",
     }
@@ -112,6 +111,10 @@ init -1000 python in workbench:
             sc = renpy.display.screen.get_screen_variant(screen)
             ok = sc is not None and getattr(sc, "ast", None) is not None and _sl_find(sc.ast, spot) is not None
             add(ok, "anchor", anchor, u"%s %s %r" % (screen, where, spot))
+
+        # Tooltips: the screen travel_but_text (0.3.6.04) or TravelTooltip (0.3.6.57)
+        add(renpy.display.screen.get_screen_variant("travel_but_text") is not None or callable(getattr(store, "TravelTooltip", None)),
+            "tooltip", "travel_but_text or TravelTooltip", "tooltips of mod buttons")
 
         for name, why in sorted(GAME_CLASSES.items()):
             add(isinstance(getattr(store, name, None), type), "class", name, why)

@@ -136,6 +136,32 @@ init -1000 python in workbench:
             b.mod.hooks.append(u"adds the action button \"%s\"" % _u(tooltip))
         return b
 
+    # -- tooltips: the game changed how it shows them --------------------------
+    #
+    # 0.3.6.04: show/hide the screen travel_but_text.
+    # 0.3.6.57: the TravelTooltip action (it hides itself on unhover).
+    # Use these and a mod's tooltips work on both.
+
+    def tip_on(text, stat_image=None):
+        """`hovered` action showing a tooltip like the game's buttons do."""
+        TT = getattr(store, "TravelTooltip", None)
+        if TT is not None:
+            return TT(text=text, stat_image=stat_image or [])
+        return store.Show("travel_but_text", text=text, stat_image=stat_image or False)
+
+    def tip_off():
+        """`unhovered` action for a tooltip from tip_on."""
+        if getattr(store, "TravelTooltip", None) is not None:
+            return store.NullAction()          # TravelTooltip hides itself
+        return store.Hide("travel_but_text")
+
+    def tip_clear():
+        """Put first in a button's `action`: hides the tooltip when clicked."""
+        TT = getattr(store, "TravelTooltip", None)
+        if TT is not None:
+            return [store.Function(TT.reset), store.Hide("travel_tooltip")]
+        return store.Hide("travel_but_text")
+
     def tip(b):
         """A button's tooltip; it may be a function (e.g. "Talk to " + a name
         that changes)."""
@@ -572,9 +598,9 @@ screen workbench_one_button(b, wb_pos=(0, 0)):
                     alpha 0.35
         imagebutton auto "action_button_%s":
             sensitive ok
-            action [Hide("travel_but_text"), b.action]
-            hovered Show("travel_but_text", text=workbench.tip(b))
-            unhovered Hide("travel_but_text")
+            action [workbench.tip_clear(), b.action]
+            hovered workbench.tip_on(workbench.tip(b))
+            unhovered workbench.tip_off()
 
 
 screen workbench_action_buttons():
@@ -602,9 +628,9 @@ screen workbench_button_row(wb_list):
                     frame padding (0, 0) xysize (61, 25) pos (0, -20) background None:
                         add "action_arrow" anchor (0.5, 0.5) align (0.5, 0.5)
                         imagebutton auto "action_button_arrow_%s" anchor (0.5, 0.5) align (0.5, 0.5):
-                            action [Hide("travel_but_text"), Function(workbench.toggle_own_drawer, b)]
-                            hovered Show("travel_but_text", text="More actions")
-                            unhovered Hide("travel_but_text")
+                            action [workbench.tip_clear(), Function(workbench.toggle_own_drawer, b)]
+                            hovered workbench.tip_on("More actions")
+                            unhovered workbench.tip_off()
 
 
 # Mod buttons inside one of the game's drawers. Used from inside the game's

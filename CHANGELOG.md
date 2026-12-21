@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2-beta
+
+- Works with The Fixer 0.3.6.57 (dev) as well as 0.3.6.04:
+  - Tooltips: the game now shows them with `TravelTooltip`. New helpers `tip_on(text)`, `tip_off()`, `tip_clear()` use whichever the game has; Workbench's own buttons and Multiplayer use them.
+  - Districts now list places as objects instead of names; mod places are added and removed in whichever form the game uses.
+- `check_game()` is checked against 0.3.6.57.
+
 ## 0.5.1-beta
 
 - `screen_add(..., before="start")` puts a screen first in the target screen, under the rest of it.
