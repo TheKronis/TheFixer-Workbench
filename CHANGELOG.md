@@ -9,6 +9,7 @@
 - `check_game()` no longer reports an anchor as missing after a mod replaced it.
 - Porting guide: a table of hand-made hooks (method swaps, overlays, start callbacks) and their Workbench versions.
 - Coffee Run example 1.2.0: a "Café" diary page.
+- Fix: on The Fixer 0.3.6.57, Ali in the Mods screen was missing her hair and beanie (they're a separate layer there now).
 
 ## 0.6.0-beta
 

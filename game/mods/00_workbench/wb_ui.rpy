@@ -77,6 +77,9 @@ init -999 python in workbench:
     # come from the player's game. If a game update renames them, she's left out.
     MECHANIC_LAYERS = ("ali_base", "ali_outfit_mech_preg_0")
     MECHANIC_FACES = {"neutral": "ali_face_neutral", "happy": "ali_face_happy", "worried": "ali_face_worried"}
+    # Drawn on top when the game has them: since 0.3.6.57 her hair and beanie
+    # are a layer of their own (before, they were part of ali_base).
+    MECHANIC_TOP_LAYERS = ("ali_hair_mech",)
     MECHANIC_NAME = u"Ali"
 
     def mechanic_image(mood):
@@ -84,6 +87,7 @@ init -999 python in workbench:
         parts = list(MECHANIC_LAYERS) + [face]
         if not all(renpy.exports.has_image(p) for p in parts):
             return None
+        parts += [p for p in MECHANIC_TOP_LAYERS if renpy.exports.has_image(p)]
         args = []
         for p in parts:
             args += [(0, 0), p]
