@@ -11,6 +11,8 @@ Workbench is free and open source (MIT). What you build with it is up to you.
 
 ---
 
+![The Mods screen](docs/img/mods-screen.jpg)
+
 ## Install (players)
 
 1. Download the latest release.
@@ -28,7 +30,7 @@ Install other mods into `game/mods/<ModName>/` (older mods that go straight into
 - **Ali**, the game's own mechanic, tells you when something needs a look: two mods replacing the same screen, a mod built for another game version, a missing requirement.
 - **When a mod crashes**, the error screen names the mod it came from, with a button to switch it off and reload.
 - **Deleted a mod?** Saves made with it still load. Its things are taken out of the save, and you're moved back if you were standing somewhere it added.
-- Problems are also written to `workbench_log.txt` next to the game's `.exe`. Include it when you report a bug to a mod author.
+- Problems are also written to `workbench_log.txt` next to the game's `.exe`. Include it when you report a bug to a mod author, or [open an issue](../../issues/new/choose) for Workbench itself.
 
 ## Start modding
 
@@ -49,6 +51,8 @@ init 100 python:
     workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/icon.png", "clothes/tee")   # clothes
     workbench.npc("mymod_jess", "Jess", "Moreau", bio="A runner.", where=lambda: "loc_park")       # a character
     workbench.quest("mymod_errand", "An errand", "Ali needs a part.", ["Find it.", "Bring it back."])  # a quest
+    workbench.job("mymod_dogs", "Dog walker", "Walk the dogs.", "loc_park", pay=12, hours=(7, 12))   # a job
+    workbench.shop("mymod_stall", "Flea market", "loc_market", items=["mymod_cookie"])             # a shop
     workbench.random_event("mymod_found_wallet", 100)                                   # a random event
 
     workbench.menu_add("Travel to the lake", "Travel to my place", jump="mymod_place")  # a new bus stop
@@ -75,7 +79,9 @@ Read next:
 Example mods:
 
 - [`examples/SpareChange`](examples/SpareChange): an action-bar button, a diary line, a daily reset and a setting, in 30 lines with no screens.
-- [`examples/CoffeeRun`](examples/CoffeeRun): a new café with a barista to talk to, a coffee item sold in a shop, a perk that wears off, a quest, and a random event that starts it.
+- [`examples/CoffeeRun`](examples/CoffeeRun): a new café with a barista to talk to, a coffee item sold in a shop and at the café's own counter, a perk that wears off, a quest, a random event that starts it, and a barista job.
+
+![Coffee Run: a mod place with its own shop, job and character (action bar, right)](docs/img/coffee-run.jpg)
 
 ## Compatibility
 

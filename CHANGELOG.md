@@ -1,11 +1,20 @@
 # Changelog
 
+## 0.6.0-beta
+
+- Jobs: `job` adds a job to the diary's Jobs list with a "Work a shift" button at the workplace during work hours: pay (fixed or with tips), hours passing, tiredness, one shift a day, an optional scene. `job_hire`, `job_quit`, `job_shifts`.
+- Shops: `shop` adds a shop of your own at a place, opened in the game's shop screen, with opening hours and days, restocked every morning. `shop_add` works on mod shops and with mod clothes.
+- Clothes: hats and gloves, and parts drawn elsewhere on the body (behind the hair, sleeves on each arm), with the game's arm poses. On 0.3.6.57 Workbench uses the game's own drawing of clothes numbered 1000 and up.
+- Coffee Run example: the barista job and the café counter.
+
 ## 0.5.2-beta
 
 - Works with The Fixer 0.3.6.57 (dev) as well as 0.3.6.04:
   - Tooltips: the game now shows them with `TravelTooltip`. New helpers `tip_on(text)`, `tip_off()`, `tip_clear()` use whichever the game has; Workbench's own buttons and Multiplayer use them.
   - Districts now list places as objects instead of names; mod places are added and removed in whichever form the game uses.
 - `check_game()` is checked against 0.3.6.57.
+- `random_event(..., where="loc_park")`: an event only at one place (or a list of places).
+- `"load_after"` in `mod.json`: your hooks are applied after those mods' (wraps go around theirs). `requires` implies it. `workbench.mod_order()` shows the order. `requires`, `conflicts` and `load_after` accept folder names as well as ids.
 
 ## 0.5.1-beta
 

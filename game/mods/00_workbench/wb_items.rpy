@@ -19,6 +19,8 @@
 #   workbench.location(id, name, district, entry, background, ...)   a new place
 #   workbench.quest(id, title, description, steps, ...)   a new quest
 #   workbench.npc(id, first, last, bio, portrait, where, ...)  a new character
+#   workbench.job(id, title, description, place, pay, hours, days, shift, scene)  a job
+#   workbench.shop(id, name, place, items, hours, days)  a shop
 #   workbench.clothes(id, slot, name, desc, icon, art, ...)   a new piece of clothing
 #   workbench.get(id)                             the item/perk object (or None)
 
@@ -82,9 +84,82 @@ init -1000 python in workbench:
         return getattr(store, oid, None)
 
     def list_shops():
-        """The game's shops (inventories called shop_...), for shop_add."""
+        """The game's shops (inventories called shop_...) and mods' shops, for shop_add."""
         Inv = getattr(store, "Inventory", None)
-        return sorted(k for k, v in vars(store).items() if Inv is not None and isinstance(v, Inv) and k.startswith(("shop_", "stall_")))
+        return sorted(k for k, v in vars(store).items() if Inv is not None and isinstance(v, Inv) and (k.startswith(("shop_", "stall_")) or k in _shops))
+
+    # -- shops -----------------------------------------------------------------
+    #
+    # A game shop is an Inventory: what it sells is its shop_list, what's in
+    # stock now its inv; stock() restocks it from the list. The game opens one
+    # with the screen inventory_itemshop_screen(what_inv=<the shop>).
+
+    _shops = {}
+
+    def shop(id, name, place, items=(), hours=None, days="all", button=u"Browse the shop", icon="action_shop"):
+        """A shop of your own, with a button at `place`. It's the game's shop
+        screen, so buying works like everywhere else.
+        name:   the shop's name, shown in the shop screen
+        place:  where it is: a location id
+        items:  what it sells: item ids, or (item id, how many) pairs; your
+                items and clothes or the game's ("item_beer"). More with
+                shop_add(id, ...).
+        hours:  (open, close), e.g. (8, 20); None = always open
+        days:   "all", "weekdays", "weekend" or a list of day names
+        It restocks every morning, like the game's shops."""
+        mod = _caller_mod()
+        if isinstance(days, basestring):
+            days = DAY_SETS.get(days.lower(), (days,))
+        _shops[id] = dict(mod=mod, place=place, hours=hours, days=tuple(days), name=name)
+        def factory():
+            return store.Inventory(name)
+        _register_object(mod, id, "shop", factory, None)
+        for entry in items:
+            iid, amount = (entry if isinstance(entry, (tuple, list)) else (entry, 1))
+            _shop_stock.append((mod, id, iid, amount))
+        b = action_button(icon, button, [store.SetVariable("workbench_shop_id", id), store.Jump("workbench_shop_open")],
+                          show=lambda: at(place) and getattr(store, id, None) is not None and shop_open(id))
+        b.mod = mod
+        if mod is not None:
+            mod.hooks.append(u"adds the shop \"%s\"" % _u(name))
+        return id
+
+    def shop_open(id):
+        """True while the shop is open (its hours and days)."""
+        info = _shops.get(id)
+        if not info:
+            return False
+        tm = store.t
+        if info["days"] and tm.wkday not in info["days"]:
+            return False
+        if info["hours"]:
+            a, b = int(info["hours"][0]), int(info["hours"][1])
+            h = tm.hour
+            return (a <= h < b) if a < b else (h >= a or h < b)
+        return True
+
+    def _open_shop(id):
+        """What the shop button does: open the shop, then back to the map."""
+        store.workbench_shop_id = id
+        renpy.exports.jump("workbench_shop_open")
+
+    def _shop_begin():
+        tc = tip_clear()
+        for a in (tc if isinstance(tc, list) else [tc]):
+            try:
+                a()
+            except Exception:
+                pass
+        renpy.exports.hide_screen("travel_screen")
+
+    def _restock_shops(day):
+        for id in _shops:
+            s = getattr(store, id, None)
+            if s is not None:
+                try:
+                    s.stock()
+                except Exception:
+                    log(_u(traceback.format_exc()), _shops[id]["mod"])
 
     # -- quests ----------------------------------------------------------------
     #
@@ -97,7 +172,7 @@ init -1000 python in workbench:
     _quests = {}           # id -> dict(mod, steps)
     QUEST_TABS = {"jobs": "Jobs", "tasks": "Misc", "misc": "Misc", "missions": "Institute", "institute": "Institute"}
 
-    def quest(id, title, description, steps, tab="tasks", image=None):
+    def quest(id, title, description, steps, tab="tasks", image=None, _job=None):
         """A new quest in the diary.
         steps:  the objectives in order, as text; or (step_id, text) pairs if
                 you want to name them. Default step ids are <id>_1, <id>_2...
@@ -105,7 +180,7 @@ init -1000 python in workbench:
         image:  a 500x1080 picture shown next to the quest in the diary, like
                 the game's character art (optional)
         Start it with quest_start(id), move on with quest_next(id)."""
-        mod = _caller_mod()
+        mod = _job["mod"] if _job is not None else _caller_mod()
         steps = [(s if isinstance(s, (tuple, list)) else (u"%s_%d" % (id, n + 1), s)) for n, s in enumerate(steps)]
         tabname = QUEST_TABS.get(_u(tab).lower(), tab)
         if not steps:
@@ -118,6 +193,8 @@ init -1000 python in workbench:
             # lists to Quest one place off.
             qc = store.QuestClass()
             qc.questname, qc.questdesc, qc.faction = title, description, tabname
+            if _job is not None:                  # a job: the game's own job fields
+                qc.quest_job(_job["pay_now"](), tuple(_job["starts"]), tuple(_job["days"]))
             goals = [store.Goal(sid, text) for sid, text in steps]
             stages = [store.Stage(sid) for sid, _ in steps]
             # The quest log names quests by their id and shows the id as the
@@ -141,7 +218,7 @@ init -1000 python in workbench:
         _register_object(mod, id, "quest", factory, None)
         _quests[id] = dict(mod=mod, steps=[sid for sid, _ in steps])
         if mod is not None:
-            mod.hooks.append(u"adds the quest \"%s\"" % _u(title))
+            mod.hooks.append((u"adds the job \"%s\"" if _job is not None else u"adds the quest \"%s\"") % _u(title))
         return id
 
     def _quest(id):
@@ -339,7 +416,21 @@ init -1000 python in workbench:
     # workbench.clothes builds all of that for a mod's piece.
 
     _clothes = {}          # id -> dict(mod, slot, number, item, art)
-    CLOTHES_SLOTS = ("top", "bottom", "outfit", "pants", "bra", "socks", "coat", "bsuit")
+    CLOTHES_SLOTS = ("top", "bottom", "outfit", "pants", "bra", "socks", "coat", "bsuit", "hat", "gloves")
+    # Pieces drawn in several places (a hat behind and in front of the hair,
+    # a glove on each hand). Since 0.3.6.57 the game draws numbers >= 1000
+    # from images called <slot>_<number>_<part>_layer, so there the parts are
+    # found in the picture itself. For older versions: which game piece each
+    # part is drawn with, as (text in its condition, its image name).
+    CLOTHES_OLD_ANCHORS = {
+        "hat": {"back": ("", "witch_back_layered"), "onhair": ("", "hat_maid_layered"),
+                "front": ("", "hat_ghost_layered")},
+        "gloves": {"larm": ("", "fingerless_gloves_l_layer"), "rarm": ("", "fingerless_gloves_r_layer"),
+                   "larm_hold": ("left_hand", "fingerless_gloves_l_above_layer"),
+                   "larm_cover": ("cover_breast", "fingerless_gloves_l_above_layer")},
+    }
+    # What a piece's main picture (<art>_base.png) is, for slots without one.
+    CLOTHES_MAIN_PART = {"hat": "front"}
     _clothes_layers_done = set()
 
     def _clothes_number(id, slot):
@@ -352,7 +443,8 @@ init -1000 python in workbench:
 
     def clothes(id, slot, name, desc, icon, art, value=50, outfits=("daily",), **flags):
         """A new piece of clothing for the wardrobe.
-        slot:    "top", "bottom", "outfit", "pants", "bra", "socks", "coat" or "bsuit"
+        slot:    "top", "bottom", "outfit", "pants", "bra", "socks", "coat",
+                 "bsuit", "hat" or "gloves"
         name, desc, value: as for items (shown in the wardrobe and shops)
         icon:    the wardrobe/shop icon, like the game's item icons
         art:     the start of your picture files, e.g. "clothes/tee" for
@@ -360,6 +452,12 @@ init -1000 python in workbench:
                  variants tee_base_1.png..._3.png for pregnancy). 554x980, the
                  size of the player's body picture, drawn in white/grey: the
                  wardrobe's colours tint _base (primary) and _trim (secondary).
+                 Parts drawn elsewhere: tee_<part>_base.png / _trim.png.
+                 hat: back, onhair, front (tee_base.png = front)
+                 gloves: larm, rarm, larm_hold (holding something),
+                         larm_cover (covering her chest)
+                 tops, outfits, coats (0.3.6.57+): larm, rarm, larm_above,
+                         rarm_above, neck, under, larm_cover...
         outfits: the outfit tabs it suits: "school", "daily", "party",
                  "sport", "swim", "home"
         flags:   what it shows, as in the game's items: skirt, clevage, belly,
@@ -388,8 +486,8 @@ init -1000 python in workbench:
                     files.append(suffix)
         except Exception:
             log(_u(traceback.format_exc()), mod)
-        if "base" not in files:
-            warn(mod, u"clothes '%s': no picture '%s_base.png'." % (id, _u(art)))
+        if not any("base" in f.split("_") for f in files):
+            warn(mod, u"clothes '%s': no picture '%s_base.png' (or '%s_<part>_base.png')." % (id, _u(art), _u(art)))
         def factory():
             it = store.Item(name, desc, item_name, value=value, type=slot, outfit=list(outfits), **flags)
             it.clothes_add_to_list()
@@ -400,22 +498,48 @@ init -1000 python in workbench:
             mod.hooks.append(u"adds the clothes \"%s\" (%s %d)" % (_u(name), slot, number))
         return item_name
 
-    def _clothes_part(id, slot, part):
-        """The piece's picture for the current body: like the game's
-        <name>_base / _trim images, picked again whenever the body changes."""
-        info = _clothes[id]
-        def pick():
-            preg = getattr(getattr(store, "player", None), "pregnancy", 0) or 0
-            for suffix in (u"%s_%s" % (part, preg), part):
-                if suffix in info["files"]:
+    # Arm parts follow the arm's pose, like the game's: <part>_<pose>_base,
+    # with poses down, beer (holding a drink/flyer), cover (covering her
+    # chest); the right arm also umb (umbrella), coverb, coverv; a glove's
+    # hand around a bottle or jar: larm_beerb / larm_wine / larm_jar.
+    ARM_PARTS = {"larm": ("larm", False), "rarm": ("rarm", False),
+                 "larm_hold": ("larm", True), "larm_cover": ("larm", True)}
+
+    def _clothes_file(info, slot, id, part, layer):
+        """The image name for one picture (layer "base"/"trim") of a part."""
+        preg = getattr(getattr(store, "player", None), "pregnancy", 0) or 0
+        files = info["files"]
+        if part in ARM_PARTS:
+            arm, gloves = ARM_PARTS[part]
+            gcf = getattr(store, "get_clothing_filename", None)
+            if gcf is not None:
+                try:
+                    fn = gcf(id, slot, layer == "base", False, False, arm, gloves)
+                    suffix = fn[len(u"pc_%s_%s_" % (slot, id)):]
+                    if suffix in files:
+                        return fn
+                except Exception:
+                    pass
+            for suffix in (u"%s_down_%s" % (arm, layer), u"%s_%s" % (part, layer)):
+                if suffix in files:
                     return u"pc_%s_%s_%s" % (slot, id, suffix)
             return None
+        stem = (part + u"_" + layer) if part else layer
+        for suffix in (u"%s_%s" % (stem, preg), stem):
+            if suffix in files:
+                return u"pc_%s_%s_%s" % (slot, id, suffix)
+        return None
+
+    def _clothes_part(id, slot, part, layer="base"):
+        """One picture of a part of the piece (layer "base" = primary colour,
+        "trim" = secondary), picked again whenever the body or pose changes."""
+        info = _clothes[id]
         def show(st, at):
-            fn = pick()
+            fn = _clothes_file(info, slot, id, part, layer)
             if fn is None:
                 return store.Null(), None
             d = renpy.exports.displayable(fn)
-            if part == "base":
+            if layer == "base":
                 # The game's see-through setting; it draws the piece from its
                 # name, so it goes first and the colour goes on top.
                 cat = getattr(store, "clothing_alpha_transform", None)
@@ -424,7 +548,7 @@ init -1000 python in workbench:
                         d = cat(fn, slot, True)(child=d)
                     except Exception:
                         pass
-            which = "primary" if part == "base" else "secondary"
+            which = "primary" if layer == "base" else "secondary"
             tr = getattr(store, u"%s_%s_colour_transform" % (slot, which), None)
             if tr is not None:
                 d = tr()(child=d)
@@ -443,35 +567,110 @@ init -1000 python in workbench:
             return (tr()(child=d) if tr is not None else d), None
         return store.DynamicDisplayable(show)
 
+    def _image_name(d):
+        n = getattr(d, "name", None)
+        if isinstance(n, tuple):
+            return u" ".join(_u(x) for x in n)
+        return _u(n or u"")
+
+    def _clothes_has(info, part):
+        if not part:
+            return any(f in ("base", "trim") or (f.startswith("base_") and f[5:].isdigit()) for f in info["files"])
+        if part in ARM_PARTS:
+            arm = ARM_PARTS[part][0]
+            if part == "larm_hold":
+                return any(f.startswith(("larm_beerb_", "larm_wine_", "larm_jar_", "larm_hold_")) for f in info["files"])
+            if part == "larm_cover":
+                return any(f.startswith(("larm_cover_",)) for f in info["files"])
+            return any(f.startswith(arm + "_") for f in info["files"])
+        pfx = part + "_"
+        return any(f == pfx + "base" or f == pfx + "trim" or f.startswith(pfx + "base_") for f in info["files"])
+
+    def _clothes_pic(id, slot, part):
+        """The picture of one part ("" = the main one) of a mod piece."""
+        info = _clothes[id]
+        if not part and not _clothes_has(info, ""):
+            return None
+        if part and not _clothes_has(info, part):
+            if part == CLOTHES_MAIN_PART.get(slot) and _clothes_has(info, ""):
+                part = ""
+            else:
+                return None
+        kids = [_clothes_part(id, slot, part, "base"), _clothes_part(id, slot, part, "trim")]
+        if not part:
+            kids.append(_clothes_breasts(id, slot))
+        return store.Fixed(*kids, fit_first=True)
+
     def _install_clothes_layers():
-        """Add each mod piece to the player's picture, in the group where the
-        game draws that slot (the one with the most pieces of that slot)."""
+        """Add each mod piece to the player's picture.
+        0.3.6.57+: the game draws numbers >= 1000 itself, from images named
+        <slot>_<number>_<part>_layer; define those. Older: add a condition in
+        the group where the game draws that slot (the one with the most pieces
+        of it), and for hats and gloves next to a game piece of the same part."""
         li = renpy.display.image.images.get(("pc",))
         if li is None or not hasattr(li, "layers"):
             if _clothes:
                 log(u"The player's picture 'pc' wasn't found; mod clothes won't be drawn.")
             return
         LIm = sys.modules[type(li).__module__]
-        groups = {}
+        groups, hooks = {}, {}
         for i, L in enumerate(li.layers):
             for cnd in (getattr(L, "conditions", None) or []):
-                m = re.match(r"^c\.(\w+) == (\d+)$", _u(getattr(cnd, "condition", "") or "").strip())
+                text = _u(getattr(cnd, "condition", "") or "").strip()
+                m = re.match(r"^c\.(\w+) == (\d+)$", text)
                 if m:
                     groups.setdefault(m.group(1), {}).setdefault(i, 0)
                     groups[m.group(1)][i] += 1
+                m = re.match(r"^(\w+)_\[c\.(\w+)\]_(\w*?)_?layer$", _image_name(getattr(cnd, "image", None)))
+                if m and m.group(1) == m.group(2) and ">= 1000" in text:
+                    hooks.setdefault(m.group(1), set()).add(m.group(3))
         for id, info in _clothes.items():
             if (id, info["number"]) in _clothes_layers_done:
                 continue
-            g = groups.get(info["slot"])
-            if not g:
-                warn(info["mod"], u"clothes '%s': the game has no '%s' layer in this version." % (id, info["slot"]))
-                continue
-            main = li.layers[max(g, key=lambda i: g[i])]
-            cond = u"c.%s == %d" % (info["slot"], info["number"])
-            pic = store.Fixed(_clothes_part(id, info["slot"], "base"), _clothes_part(id, info["slot"], "trim"),
-                              _clothes_breasts(id, info["slot"]), fit_first=True)
-            main.conditions.append(LIm.Condition(cond, pic))
-            _clothes_layers_done.add((id, info["number"]))
+            slot, num = info["slot"], info["number"]
+            drawn = []
+            if slot in hooks:
+                # The game's own way: one image per part it asks for.
+                for part in sorted(hooks[slot]):
+                    pic = _clothes_pic(id, slot, part)
+                    renpy.exports.image(u"%s_%d_%s" % (slot, num, (part + "_layer") if part else "layer"),
+                                        pic if pic is not None else store.Null())
+                    if pic is not None:
+                        drawn.append(part or u"main")
+            else:
+                pic = _clothes_pic(id, slot, "") if slot not in CLOTHES_MAIN_PART and slot not in CLOTHES_OLD_ANCHORS else None
+                if pic is not None:
+                    g = groups.get(slot)
+                    if not g:
+                        warn(info["mod"], u"clothes '%s': the game has no '%s' layer in this version." % (id, slot))
+                        continue
+                    li.layers[max(g, key=lambda i: g[i])].conditions.append(LIm.Condition(u"c.%s == %d" % (slot, num), pic))
+                    drawn.append(u"main")
+                for part, (needs, image) in CLOTHES_OLD_ANCHORS.get(slot, {}).items():
+                    pic = _clothes_pic(id, slot, part)
+                    if pic is None:
+                        continue
+                    placed = False
+                    for L in li.layers:
+                        for cnd in (getattr(L, "conditions", None) or []):
+                            if _image_name(getattr(cnd, "image", None)) == image:
+                                text = _u(cnd.condition or "")
+                                if needs and needs not in text:
+                                    continue
+                                new = re.sub(r"c\.%s == \d+" % slot, u"c.%s == %d" % (slot, num), text)
+                                L.conditions.append(LIm.Condition(new, pic))
+                                placed = True
+                                break
+                        if placed:
+                            break
+                    if placed:
+                        drawn.append(part)
+                    else:
+                        warn(info["mod"], u"clothes '%s': can't draw the part '%s' in this game version." % (id, part))
+            if not drawn:
+                warn(info["mod"], u"clothes '%s': nothing to draw (check the picture names)." % id)
+            info["drawn"] = drawn
+            _clothes_layers_done.add((id, num))
 
     def export_clothes_template(slot, name):
         """Copy the game's own pictures of one piece (e.g. "top", "croptop")
@@ -514,6 +713,108 @@ init -1000 python in workbench:
             if C is not None and isinstance(v, C) and getattr(v, "_" + slot, None) == num:
                 setattr(v, "_" + slot, 0)
                 log(u"Took %s %s off the outfit '%s'." % (slot, num, k))
+
+    # -- jobs ------------------------------------------------------------------
+    #
+    # The game's jobs (barmaid, flyers...) are quests in the diary's Jobs list,
+    # set up with QuestClass.quest_job(pay, start hours, days); can_work() says
+    # whether a shift can start now, work() and pay() count and pay one.
+
+    _jobs = {}
+    DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    DAY_SETS = {"all": DAY_NAMES, "weekdays": DAY_NAMES[:5], "weekend": DAY_NAMES[5:]}
+
+    def job(id, title, description, place, pay, hours=(9, 17), days="all", shift=4,
+            scene=None, image=None, hired=False, tired=10, button=u"Work a shift"):
+        """A job: in the diary's Jobs list, with a "Work a shift" button at
+        `place` during work hours.
+        place:  where you work: a location id ("loc_pub", or one of yours)
+        pay:    money per shift: a number, or a function returning one (tips)
+        hours:  (start, end) of the working day, e.g. (9, 17) or (20, 2);
+                a shift can start any hour that leaves time to finish it
+        days:   "all", "weekdays", "weekend", or a list ("Monday", ...)
+        shift:  hours a shift takes; they pass when you work
+        scene:  your label played during the shift (end it with `return`);
+                without one the shift just passes with the game's popups
+        hired:  True: the job is in the diary from the start. Otherwise
+                hire the player with workbench.job_hire(id) (in your scene
+                where they get the job)
+        tired:  how much a shift tires the player
+        One shift a day, like the game's jobs."""
+        mod = _caller_mod()
+        start, end = int(hours[0]), int(hours[1])
+        span = (end - start) % 24 or 24
+        starts = [(start + i) % 24 for i in range(max(1, span - int(shift) + 1))]
+        if isinstance(days, basestring):
+            days = DAY_SETS.get(days.lower(), (days,))
+        pay_now = pay if callable(pay) else (lambda: pay)
+        info = dict(mod=mod, place=place, pay_now=pay_now, starts=starts, days=list(days),
+                    shift=float(shift), scene=scene, hired=hired, tired=tired, title=title)
+        _jobs[id] = info
+        when = u"%02d:00-%02d:00, %s" % (start, end, _u(days if isinstance(days, basestring) else (
+            u"every day" if tuple(days) == DAY_NAMES else u"weekdays" if tuple(days) == DAY_NAMES[:5]
+            else u"weekends" if tuple(days) == DAY_NAMES[5:] else u", ".join(days))))
+        quest(id, title, description, [u"Work shifts: %s, %s hours, pay per shift." % (when, _u(shift))],
+              tab="jobs", image=image, _job=info)
+        b = action_button("action_work", lambda: u"%s (£%d)" % (button, int(pay_now())),
+                          [store.SetVariable("workbench_job_id", id), store.Jump("workbench_job_shift")],
+                          show=lambda: at(place) and quest_active(id) and _job_can_start(id),
+                          enabled=lambda: _job_free_today(id))
+        b.mod = mod
+        return id
+
+    def _job_obj(id):
+        return getattr(store, id, None)
+
+    def _job_can_start(id):
+        qc = _job_obj(id)
+        try:
+            return bool(qc is not None and qc.can_work())
+        except Exception:
+            return False
+
+    def _job_free_today(id):
+        qc = _job_obj(id)
+        return qc is not None and getattr(qc, "workedtoday", None) != store.t.day
+
+    def job_hire(id, notify=True):
+        """The player gets the job: it appears in the diary's Jobs list."""
+        quest_start(id, notify=notify)
+
+    def job_quit(id):
+        """The player leaves the job: it goes from the Jobs list."""
+        qc = _job_obj(id)
+        if qc is not None and getattr(qc, "quest", None) is not None:
+            qc.active = 0
+            qc.quest.hidden(True)
+
+    def job_shifts(id):
+        """How many shifts the player has worked there."""
+        return getattr(_job_obj(id), "timesworked", 0) or 0
+
+    def _job_begin(id):
+        info = _jobs.get(id)
+        return info["scene"] if info and info["scene"] and renpy.exports.has_label(info["scene"]) else None
+
+    def _job_end(id):
+        info = _jobs.get(id)
+        qc = _job_obj(id)
+        if not info or qc is None:
+            return
+        store.t.minute = int(info["shift"] * 60)       # the shift's time passes (with its effects)
+        qc.work()
+        qc.reward = int(info["pay_now"]())
+        qc.pay()                                     # pays, with the game's money popup
+        if info["tired"] and hasattr(store.player, "add_tired"):
+            store.player.add_tired(info["tired"])
+
+    def _job_hire_at_start():
+        for id, info in _jobs.items():
+            if info["hired"] and not quest_active(id) and not quest_done(id):
+                try:
+                    quest_start(id, notify=False)
+                except Exception:
+                    pass
 
     # -- locations -------------------------------------------------------------
 
@@ -686,7 +987,9 @@ init -1000 python in workbench:
             elif kind == "item":
                 _refresh_item_action(oid)
         for mod, shop, iid, amount in _shop_stock:
-            s, it = getattr(store, shop, None), getattr(store, iid, None)
+            if mod is not None and not mod.enabled:
+                continue
+            s, it = getattr(store, shop, None), get(iid)
             if s is None:
                 warn(mod, u"shop_add: there is no shop '%s' in this game version." % shop)
                 continue
@@ -742,6 +1045,9 @@ init -1000 python in workbench:
         if ids:
             log(u"Removed %d object(s) of '%s' from the save: %s" % (len(ids), mid, u", ".join(ids)))
 
+    def _content_after_load_jobs():
+        _job_hire_at_start()
+
     def _content_after_load():
         _objects_ready[0] = False
         record = getattr(store, "workbench_save_objects", None) or {}
@@ -754,9 +1060,12 @@ init -1000 python in workbench:
     def _content_track(name, abnormal):
         if not _objects_ready[0]:
             _ensure_objects()
+            _job_hire_at_start()
 
     _label_fns.append((None, _content_track))
+    on_day(_restock_shops)
     renpy.config.after_load_callbacks.append(_content_after_load)
+    renpy.config.after_load_callbacks.append(_content_after_load_jobs)
     renpy.config.start_callbacks.append(lambda: _objects_ready.__setitem__(0, False))
 
 
@@ -770,4 +1079,20 @@ screen workbench_location_tiles():
 
 
 default workbench_save_objects = None
+default workbench_job_id = None
+default workbench_shop_id = None
+
+label workbench_shop_open:
+    $ workbench._shop_begin()
+    if getattr(store, workbench_shop_id or "", None) is not None:
+        call screen inventory_itemshop_screen(what_inv=getattr(store, workbench_shop_id))
+    jump travel
+
+
+label workbench_job_shift:
+    $ _wb_scene = workbench._job_begin(workbench_job_id)
+    if _wb_scene:
+        call expression _wb_scene
+    $ workbench._job_end(workbench_job_id)
+    jump travel
 default workbench_save_places = None

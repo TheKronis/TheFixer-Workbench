@@ -73,7 +73,11 @@ init 100 python:
     #     ("Talk to Jess" jumps to `label mymod_jess_talk`; in dialogue: mymod_jess.name "Hi!")
     # workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/tee_icon.png", "clothes/tee")
     #     (pictures clothes/tee_base.png, tee_trim.png...; give it with wardrobe.take(workbench.get("mymod_tee")))
+    #     hats and gloves too: "hat" (pictures hat_base.png, hat_back_base.png...), "gloves" (gloves_larm_down_base.png...)
     # workbench.random_event("mymod_found_wallet", 100)         end the label with `jump travel`
+    # workbench.job("mymod_dogs", "Dog walker", "Walk the dogs.", "loc_park", pay=12, hours=(7, 12))
+    #     (workbench.job_hire("mymod_dogs") puts it in the diary; then a "Work a shift" button shows up there)
+    # workbench.shop("mymod_stall", "Flea market", "loc_market", items=[("mymod_cookie", 5)], hours=(8, 16))
 
     # ==========================================================================
     # WHEN YOU NEED MORE

@@ -314,16 +314,26 @@ init -1000 python in workbench:
             return picker
         return "random_event_picker_%s_tombola" % picker
 
-    def random_event(label, weight, picker="generic"):
+    def random_event(label, weight, picker="generic", where=None):
         """Add your label to the game's random events.
         weight: a number, or a function returning one (0 = can't happen now).
                 For scale: "nothing happens" is 1000, most game events are 50-500.
         picker: where it can happen. "generic" is any place with people around;
                 also "school", "home", "home_location", "haven", "dance_party".
                 list_event_pickers() shows all of them.
+        where:  only at these places: a location id ("loc_park", or one of
+                yours) or a list of them. Elsewhere the weight is 0.
         Your label is jumped to like the game's events, so end it with
         `jump travel` to go back to the map."""
         mod = _caller_mod()
+        if where is not None:
+            places = [where] if isinstance(where, basestring) else list(where)
+            base = weight
+            def weight():
+                here = getattr(getattr(store, "loc_cur", None), "name", None)
+                if here not in places:
+                    return 0
+                return base() if callable(base) else base
         key = _picker_label(picker)
         _events.setdefault(key, []).append((mod, label, weight))
         if mod is not None:

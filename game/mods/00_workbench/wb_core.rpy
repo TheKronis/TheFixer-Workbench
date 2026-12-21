@@ -28,7 +28,7 @@ init -1000 python in workbench:
     import renpy
     import store
 
-    VERSION = "0.5.1-beta"
+    VERSION = "0.6.0-beta"
     CORE_ID = "00_workbench"
 
     # Folders inside game/ that belong to the game or the engine, never mods.
@@ -76,6 +76,7 @@ init -1000 python in workbench:
             self.url = u""
             self.game_version = u""
             self.requires = []
+            self.load_after = []
             self.conflicts = []
             self.core = (id == CORE_ID)
             self.enabled = True
@@ -120,6 +121,7 @@ init -1000 python in workbench:
             if key in data:
                 setattr(mod, key, _u(data[key]))
         mod.requires = list(data.get("requires", []))
+        mod.load_after = list(data.get("load_after", []))
         mod.conflicts = list(data.get("conflicts", []))
 
     def _scan_disk():
@@ -771,10 +773,44 @@ init -1000 python in workbench:
             warn(mod, u"A hook failed to install (%s). See workbench_log.txt." % kind)
             log(_u(traceback.format_exc()), mod)
 
+    def mod_order():
+        """Mod ids in the order their hooks are applied: alphabetical, except
+        that a mod comes after the mods in its "load_after" and "requires"
+        (so its wraps go around theirs and its screen additions come later).
+        A loop between mods is broken and logged."""
+        ids = sorted(mods.keys(), key=lambda k: (not mods[k].core, k.lower()))
+        # Mods are named by folder; mod.json can also give an "id": accept both.
+        key_of = {}
+        for k, m in mods.items():
+            key_of[k.lower()] = k
+            key_of[_u(getattr(m, "manifest_id", k)).lower()] = k
+        def keys(names):
+            return [key_of[_u(n).lower()] for n in names if _u(n).lower() in key_of]
+        after = dict((k, [d for d in keys(list(getattr(mods[k], "load_after", [])) + list(mods[k].requires)) if d != k]) for k in ids)
+        out, state = [], {}
+        def visit(k, path):
+            st = state.get(k)
+            if st == 2:
+                return
+            if st == 1:
+                log(u"load_after: a loop between %s; ignoring the last step." % u" -> ".join(path + [k]))
+                return
+            state[k] = 1
+            for d in after[k]:
+                visit(d, path + [k])
+            state[k] = 2
+            out.append(k)
+        for k in ids:
+            visit(k, [])
+        return out
+
     def apply_all():
         """Called once at init 9999."""
         global applied
-        for item in list(_pending):
+        order = dict((mid, i) for i, mid in enumerate(mod_order()))
+        pending = sorted(enumerate(_pending),
+                         key=lambda e: (order.get(getattr(e[1][1], "id", None), -1), e[0]))
+        for _i, item in pending:
             _apply_one(item)
         applied = True
 
@@ -967,17 +1003,20 @@ init -1000 python in workbench:
 
     def check_mods():
         active = set(m.id for m in mods.values() if m.enabled)
-        ids = dict((getattr(m, "manifest_id", m.id), m) for m in mods.values())
+        ids = {}
+        for m in mods.values():                 # by mod.json id or folder name, any case
+            ids[_u(m.id).lower()] = m
+            ids[_u(getattr(m, "manifest_id", m.id)).lower()] = m
         for m in mods.values():
             if not m.enabled:
                 continue
             _check_game_version(m)
             for r in m.requires:
-                other = ids.get(r)
+                other = ids.get(_u(r).lower())
                 if other is None or not other.enabled:
                     warn(m, u"Needs the mod '%s', which is %s." % (r, u"off" if other else u"not installed"))
             for c in m.conflicts:
-                other = ids.get(c)
+                other = ids.get(_u(c).lower())
                 if other is not None and other.enabled:
                     warn(m, u"Does not work together with '%s', which is on." % other.name)
 

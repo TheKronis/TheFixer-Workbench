@@ -163,7 +163,25 @@ init 100 python:
     workbench.shop_add("shop_milk", "mymod_cookie", 3)
 ```
 
-`workbench.list_shops()` in the console lists the shops. Works with the game's items too, not only your own.
+`workbench.list_shops()` in the console lists the shops. Works with the game's items too, not only your own, and with mod shops.
+
+### `workbench.shop(id, name, place, items=(), hours=None, days="all", button="Browse the shop", icon="action_shop")`
+
+A shop of your own: a button at `place` opens the game's shop screen with your stock, so buying, prices and the basket work like in every other shop. Closing it goes back to the map.
+
+```renpy
+init 100 python:
+    workbench.shop("mymod_stall", "Flea market", "loc_market",
+                   items=[("mymod_cookie", 5), "item_beer"], hours=(8, 16), days="weekend")
+    workbench.shop_add("mymod_stall", "mymod_tee")       # more stock, from anywhere
+```
+
+- `items`: item ids (yours, your clothes, or the game's like `"item_beer"`), or `(id, how many)` pairs.
+- `hours`: `(open, close)`, e.g. `(8, 20)` or `(20, 2)`; `None` = always open.
+- `days`: `"all"`, `"weekdays"`, `"weekend"` or a list (`["Monday", "Friday"]`).
+- It restocks every morning, like the game's shops. The shop is `workbench.get("mymod_stall")` (an `Inventory`); `workbench.shop_open(id)` says whether it's open now.
+
+Switching the mod off removes the shop; what the player bought stays theirs.
 
 ### `workbench.perk(id, name, desc, icon, **kwargs)`
 
@@ -246,6 +264,35 @@ Then, from your labels or code:
 
 The quest's title must not be the same as one of the game's quests; Workbench warns if it is.
 
+### `workbench.job(id, title, description, place, pay, hours=(9, 17), days="all", shift=4, scene=None, image=None, hired=False, tired=10, button="Work a shift")`
+
+A job like the game's own (barmaid, flyers): it's in the diary's Jobs list, and during work hours a "Work a shift (£15)" button is at the workplace. A shift passes the hours, pays, and tires the player; one shift a day.
+
+```renpy
+init 100 python:
+    workbench.job("mymod_dogs", "Dog walker", "Mrs Patel pays me to walk her dogs.",
+                  "loc_park", pay=lambda: 12 + renpy.random.randint(0, 6),
+                  hours=(7, 12), days="weekdays", shift=2, scene="mymod_dogs_shift")
+
+label mymod_meet_patel:
+    "She hands me two leads. Just like that, I have a job."
+    $ workbench.job_hire("mymod_dogs")
+    jump travel
+
+label mymod_dogs_shift:
+    "Two hours of being dragged around the park."
+    return
+```
+
+- `place`: where you work: a location id (the game's or yours).
+- `pay`: per shift, a number or a function returning one (for tips).
+- `hours`: the working day, e.g. `(9, 17)` or overnight `(20, 2)`. A shift can start any hour that leaves time to finish it.
+- `days`: `"all"`, `"weekdays"`, `"weekend"` or a list of day names.
+- `shift`: hours a shift takes. They pass with the game's usual effects (hunger, events on the hour...).
+- `scene`: your label shown during the shift. End it with `return`, not `jump travel`. Without one the shift just passes.
+- `hired`: `True` puts the job in the diary from the start. Otherwise the button shows up after `workbench.job_hire(id)`.
+- `workbench.job_quit(id)` ends the job; `workbench.job_shifts(id)` counts shifts worked (for promotions, a raise...).
+
 ### `workbench.npc(id, first, last="", bio="", portrait=None, where=None, talk=None, group="other", colour="#ffffff", female=True, love=10, **kwargs)`
 
 A new character, built like the game's own: love and lust, a page in the diary, a "Talk to" button where they are, and a `<id>_here()` function like `robin_here()`.
@@ -295,7 +342,7 @@ label mymod_found_tee:
     jump travel
 ```
 
-- `slot`: `"top"`, `"bottom"`, `"outfit"` (one-piece), `"pants"`, `"bra"`, `"socks"`, `"coat"` or `"bsuit"`.
+- `slot`: `"top"`, `"bottom"`, `"outfit"` (one-piece), `"pants"`, `"bra"`, `"socks"`, `"coat"`, `"bsuit"`, `"hat"` or `"gloves"`.
 - `icon`: 119×72, like the game's clothing icons.
 - `outfits`: which outfit tabs it suits: `"school"`, `"daily"`, `"party"`, `"sport"`, `"swim"`, `"home"`.
 - `flags`: what it shows, as the game's own items say it: `skirt`, `clevage`, `belly`, `ass`, `thong`, `slutty`, `braless`, `pantsless`, `pokenips`, `exposed_nips`, `covers_top`, `covers_bottom`... The game uses these to decide whether an outfit is fine to wear outside, at school and so on.
@@ -309,15 +356,25 @@ label mymod_found_tee:
 | `tee_base_1.png` ... `tee_base_3.png` | The piece over a pregnant belly, stages 1 to 3. Optional; without them `tee_base.png` is used. |
 | `tee_breasts_base_1.png` ... `_3.png` | Tops: the part over the breasts, for each breast size. The game draws tops in two parts like this. |
 
+**Parts drawn elsewhere on the body.** Hats and gloves, and sleeves of tops, outfits and coats, are drawn in more than one place (behind the hair and in front of it, on each arm). Name those pictures `<art>_<part>_base.png` / `_trim.png`:
+
+| Slot | Parts |
+|---|---|
+| `hat` | `back` (behind the head), `onhair` (on top of the hair), `front`. `<art>_base.png` alone is the front. |
+| `gloves` | `larm` and `rarm`, the left and right hand. |
+| `top`, `outfit`, `coat` | `larm`, `rarm` (sleeves); tops and outfits also `larm_above`, `rarm_above`, `neck`; tops `under`. Sleeves need The Fixer 0.3.6.57 or later. |
+
+Arms change pose, and arm pictures follow the pose like the game's: `<art>_larm_<pose>_base.png`, with poses `down` (the usual one), `beer` (holding something), `cover` (covering her chest), and for a gloved hand around a bottle or jar `beerb`, `wine`, `jar`; the right arm has `down`, `beer`, `umb` (umbrella), `coverb`, `coverv`. Missing poses fall back to `down`. `workbench.export_clothes_template("gloves", "fingerless")` shows a full set.
+
 Draw over the game's own pictures so size and position match. `workbench.export_clothes_template("top", "croptop")` in the Shift+O console copies the game's pictures of a piece into `workbench_templates/` next to the game's .exe (the croptop's are 517×980). Any piece works: the name is the part after `pc_<slot>_` in the game's picture names.
 
 `workbench.get("mymod_tee")` is the item (for `wardrobe.take`, `inv.qty`...). Its game name is `item_<slot>_<number>`; Workbench picks the number from your id, so it's the same every time and in every save.
 
 Switching the mod off takes the piece off every outfit, out of the wardrobe and out of the shops.
 
-Not yet: hats, gloves and other pieces the game draws in several places on the body (arms, behind the hair), and the small body picture in the diary.
+Since 0.3.6.57 the game has its own way to draw clothes numbered 1000 or more (pictures named `<slot>_<number>_<part>_layer`); Workbench uses it there, and draws the pieces itself on older versions. The diary's body picture shows no clothes, so there's nothing to draw for it.
 
-### `workbench.random_event(label, weight, picker="generic")`
+### `workbench.random_event(label, weight, picker="generic", where=None)`
 
 Adds your label to the game's random events, the ones that sometimes happen when the player arrives somewhere.
 
@@ -333,6 +390,7 @@ label mymod_lost_wallet:
 ```
 
 - `weight`: how likely it is, a number or a function returning one (0 = can't happen now). For scale: "nothing happens" is 1000, most of the game's events are 50 to 500.
+- `where`: only at these places, a location id or a list (`where="coffeerun_cafe"`, `where=["loc_park", "loc_lake"]`). The game must still run that picker there: `"generic"` runs where there are people (population 1 or more).
 - `picker`: where it can happen. `"generic"` is any place with people around; there are also `"school"`, `"home"`, `"haven"`, `"bus"`... `workbench.list_event_pickers()` lists all of them.
 - The game jumps to your label like to its own events, so end it with `jump travel`.
 
@@ -513,10 +571,14 @@ Put a `mod.json` in your mod's folder. Without it your mod still works; it just 
   "url": "https://where-players-find-updates",
   "game_version": ">=0.3.6",
   "requires": ["othermod"],
-  "conflicts": ["incompatiblemod"]
+  "load_after": ["anothermod"],
+  "conflicts": ["incompatiblemod"],
+  "prefix": "mm"
 }
 ```
 
 - `id`: short, lowercase, no spaces. Also your naming prefix.
 - `game_version`: conditions, comma separated: `">=0.3.6"`, `">=0.3.6, <0.4"`. A mismatch shows a warning; the mod still loads.
-- `requires` / `conflicts`: other mods' `id`s, shown as warnings in the Mods screen.
+- `requires` / `conflicts`: other mods' `id`s (or folder names), shown as warnings in the Mods screen.
+- `load_after`: mods whose hooks must be applied before yours. Workbench applies every mod's hooks in one pass at the end of startup: alphabetically by folder, except that a mod goes after the mods in its `load_after` and `requires`. So if you wrap a function another mod also wraps, `load_after` puts your wrap around theirs (yours runs first and calls theirs), and your screen additions come after theirs. Mods missing from the game are skipped.
+- `prefix`: a shorter naming prefix than the id, for the checker.

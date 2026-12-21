@@ -4,7 +4,7 @@
 # place next to the commercial district; coffee there (or from the corner shop)
 # gives a caffeine buzz for a few hours. Drink three to become a regular.
 #
-# Shows: location, item, shop_add, perk, quest, random_event, npc,
+# Shows: location, item, shop_add, perk, quest, random_event, npc, job,
 # action_button, on_hour, diary_stat, setting. Workbench puts the café, the coffee, the perk
 # and the quest into the player's save, and takes them out again if the mod is
 # switched off.
@@ -36,6 +36,10 @@ init 100 python:
 
     # The corner shop near home sells it too.
     workbench.shop_add("shop_corner", "coffeerun_coffee", 5)
+
+    # The café's own counter: open 7:00-19:00, restocks every morning.
+    workbench.shop("coffeerun_counter", "Corner café", "coffeerun_cafe",
+                   items=[("coffeerun_coffee", 10)], hours=(7, 19), button=u"Order at the counter")
 
     # --- The buzz ------------------------------------------------------------
     workbench.perk("coffeerun_buzz", "Caffeine buzz", "Wide awake. For now.",
@@ -75,6 +79,14 @@ init 100 python:
 
     # His talk button gets a drawer with one more option.
     COFFEERUN_THEO.drawer_add("action_question", "Ask about the regulars", "coffeerun_theo_regulars")
+
+    # --- A job ---------------------------------------------------------------
+    # Theo hires you (coffeerun_theo_talk below). Then a "Work a shift" button
+    # shows at the café on weekdays, 7:00 to 19:00; a shift is 4 hours.
+    workbench.job("coffeerun_barista", "Café barista",
+                  "Theo needs help behind the counter. The pay is bad, the tips are better.",
+                  "coffeerun_cafe", pay=lambda: 15 + renpy.random.randint(0, 10),
+                  hours=(7, 19), days="weekdays", shift=4, scene="coffeerun_shift")
 
     # --- At the café ---------------------------------------------------------
     def coffeerun_buy():
@@ -117,6 +129,9 @@ label coffeerun_coffee_action:
 label coffeerun_theo_talk:
     coffeerun_theo.name "Morning! Or afternoon. They blur together back here."
     menu:
+        "Ask about work" if not workbench.quest_active("coffeerun_barista"):
+            coffeerun_theo.name "You want a job? I could use someone on weekdays. Seven till seven, four-hour shifts."
+            $ workbench.job_hire("coffeerun_barista")
         "Chat for a bit":
             coffeerun_theo.name "Slow day. I've been perfecting a cinnamon thing. Don't tell anyone."
             $ coffeerun_theo.add_love(2)
@@ -130,3 +145,9 @@ label coffeerun_theo_regulars:
     else:
         coffeerun_theo.name "A few faces come in every day. Stick around and you'll be one of them."
     jump travel
+
+label coffeerun_shift:
+    "Four hours of steamed milk and names spelled wrong on cups."
+    if workbench.job_shifts("coffeerun_barista") >= 3:
+        coffeerun_theo.name "You're getting fast at this."
+    return
