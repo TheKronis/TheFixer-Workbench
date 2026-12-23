@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0-beta
+
+Suggested by Swiss:
+
+- `hud_stat`: a mod's own stat in the top bar, with icon, value, tooltip and an optional click. Two fit in the bar; more go in a list behind a **+**.
+- `perk_cheat`: a row in the perk cheat menu with your own + and - code, without copying the screen. (Perks made with `perk` were in the menu already.)
+- `on_location_enter`, `on_location_leave`: code when the player arrives at or leaves a place, optionally playing a scene first.
+- `on_enable`: code that runs once per save, the first time it's played with the mod. The counterpart of `on_disable`.
+
+Also:
+
+- New anchors `hud_stats` and `perk_cheats`.
+- Docs: hairstyle pictures are 517x980, not 554x980.
+
 ## 0.8.1-beta
 
 - Fix: with a mod hairstyle, the diary's picture of her and about 36 scenes stopped with "Not a displayable: None" (they only have hair pictures for the game's styles). A mod style is now drawn there as its `scene_look` (`hairstyle(..., scene_look="bun")`, loose by default), and a removed mod's style as loose.

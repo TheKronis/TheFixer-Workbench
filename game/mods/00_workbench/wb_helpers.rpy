@@ -4,6 +4,9 @@
 #   workbench.on_minute(fn) / on_hour(fn) / on_day(fn)   time passing
 #   workbench.action_button(...)                         a button in the action bar
 #   workbench.diary_stat(...)                            a line on the diary's stats page
+#   workbench.hud_stat(...)                              a stat in the top bar
+#   workbench.perk_cheat(...)                            a row in the perk cheat menu
+#   workbench.on_location_enter(fn) / on_location_leave(fn)
 #   workbench.setting(...)                               an option in the Mods screen
 #   workbench.dump_screen(name) / find_line(text) / find_menu(text) / list_anchors()
 #                                                        developer tools (use them in the
@@ -405,6 +408,150 @@ init -1000 python in workbench:
         if s.mod is not None:
             s.mod.hooks.append(u"adds \"%s\" to the diary's stats page" % _u(title))
 
+    # ------------------------------------------------------------------ top bar stats
+    # The bar has room for three more icons. Up to HUD_SLOTS mod stats sit in
+    # it; with more, the rest go in a list opened by a "+" after them.
+
+    HUD_SLOTS = 2
+
+    class _HudStat(object):
+        pass
+
+    _hud_stats = []
+
+    def hud_stat(icon, value, tooltip, action=None, show=None):
+        """A stat in the top bar, after the game's own (desire, mood, ...).
+        icon:    46x46 image, path relative to your mod folder or an image
+                 name; or a function returning one (an icon that changes).
+        value:   a function returning what to show, or a string with
+                 [variables]. Keep it short: "87".
+        tooltip: the text shown on hover.
+        action:  optional; what a click does (function, label or action).
+        show:    optional function; only shown while it returns True."""
+        h = _HudStat()
+        h.mod = _caller_mod()
+        h.icon, h.value, h.tooltip, h.show = icon, value, tooltip, show
+        h.action = _as_action(action)
+        _hud_stats.append(h)
+        if h.mod is not None:
+            h.mod.hooks.append(u"adds \"%s\" to the top bar" % _u(tooltip))
+        return h
+
+    def _hud_log_once(h):
+        # Runs on every redraw: log an error once, not sixty times a second.
+        if not getattr(h, "failed", False):
+            h.failed = True
+            warn(h.mod, u"hud_stat '%s' failed (see workbench_log.txt)." % _u(h.tooltip))
+            log(_u(traceback.format_exc()), h.mod)
+
+    def visible_hud_stats():
+        """[(icon, text, tooltip, action)] of the stats to show now."""
+        out = []
+        for h in _hud_stats:
+            if h.mod is not None and not h.mod.enabled:
+                continue
+            try:
+                if h.show is not None and not h.show():
+                    continue
+                icon = _resolve_path(h.mod, h.icon() if callable(h.icon) else h.icon)
+                text = _u(h.value()) if callable(h.value) else renpy.exports.substitute(h.value)
+            except Exception:
+                _hud_log_once(h)
+                continue
+            out.append((icon, text, _u(h.tooltip), h.action))
+        return out
+
+    def hud_tip_on(text):
+        """`hovered` action for a tooltip under the top bar (0.3.6.57; older
+        versions use the button's `tooltip` property)."""
+        HT = getattr(store, "HeaderTooltip", None)
+        return HT(text=text) if HT is not None else store.NullAction()
+
+    # ------------------------------------------------------------------ perk cheats
+    # The cheat menu lists every perk of the game by itself, workbench.perk
+    # ones too. This is for perks that need their own code to switch on or off.
+
+    _perk_cheats = []
+
+    def perk_cheat(name, add, remove, active=None):
+        """A row in the perk cheat menu with your own + and - code.
+        add, remove: functions
+        active:      optional function, True while the player has it; then
+                     only the button that makes sense can be clicked.
+        Perks made with workbench.perk are in the menu already."""
+        mod = _caller_mod()
+        _perk_cheats.append((mod, name, add, remove, active))
+        if mod is not None:
+            mod.hooks.append(u"adds \"%s\" to the perk cheats" % _u(name))
+
+    def visible_perk_cheats():
+        """[(name, add action, remove action, can add, can remove)]"""
+        out = []
+        for mod, name, add, remove, active in _perk_cheats:
+            if mod is not None and not mod.enabled:
+                continue
+            on = None if active is None else _call_bool(mod, active)
+            out.append((_u(name), store.Function(_safe, mod, add), store.Function(_safe, mod, remove),
+                        on is not True, on is not False))
+        return out
+
+    # ------------------------------------------------------------------ entering and leaving places
+    # Checked whenever the map is about to be shown (the game's travel labels),
+    # by comparing the place with the one the map last showed. So it works
+    # however the player got there: walking, the bus, a story scene.
+
+    TRAVEL_LABELS = ("travel", "travel_arrival", "travel_dis")
+    _place_fns = {"enter": [], "leave": []}
+
+    def _on_place(kind, fn, where):
+        mod = _caller_mod()
+        if where is not None:
+            where = [where] if isinstance(where, basestring) else list(where)
+        _place_fns[kind].append((mod, fn, where))
+        if mod is not None:
+            mod.hooks.append(u"runs code when %s %s" % (
+                u"entering" if kind == "enter" else u"leaving", u", ".join(_u(w) for w in where) if where else u"any place"))
+
+    def on_location_enter(fn, where=None):
+        """fn(place, came_from) runs when the player arrives somewhere, before
+        the map is drawn. Both are location ids ("loc_park").
+        where: only for this location id, or a list of them.
+        Return the name of a label to play a scene first; end it with `return`."""
+        _on_place("enter", fn, where)
+
+    def on_location_leave(fn, where=None):
+        """fn(place, going_to) runs when the player has left a place, before
+        the on_location_enter functions of the new one. Otherwise the same."""
+        _on_place("leave", fn, where)
+
+    def _place_check():
+        here = getattr(getattr(store, "loc_cur", None), "name", None)
+        last = store.workbench_last_place
+        if here is None or here == last:
+            return
+        store.workbench_last_place = here
+        if last is None:
+            return          # a new game, or a save from before Workbench 0.9
+        for kind, place, other in (("leave", last, here), ("enter", here, last)):
+            for mod, fn, where in _place_fns[kind]:
+                if (mod is not None and not mod.enabled) or (where is not None and place not in where):
+                    continue
+                label = _safe(mod, fn, place, other)
+                if not isinstance(label, basestring):
+                    continue
+                if renpy.exports.has_label(label):
+                    store.workbench_place_scenes = store.workbench_place_scenes + [label]
+                else:
+                    warn(mod, u"on_location_%s: there is no label '%s'." % (kind, _u(label)))
+
+    def _install_place_hooks():
+        """From the final pass; only when a mod asked for it."""
+        if not any(_place_fns.values()):
+            return
+        core = mods.get(CORE_ID)
+        for label in TRAVEL_LABELS:
+            _pending.append(("call_label", core, ("workbench", 0), (label, "workbench_place_check")))
+
     # ------------------------------------------------------------------ diary pages
     # Mods' own diary pages all live under one "Mods" tab (the diary's tab row
     # only has room for one more button), with a title row to pick the page.
@@ -636,6 +783,8 @@ init -999 python in workbench:
     screen_add(anchor="travel_actions", use="workbench_action_buttons")
     screen_add(anchor="travel_talk", use="workbench_talk_buttons")
     screen_add(anchor="diary_stats", use="workbench_diary_stats")
+    screen_add(anchor="hud_stats", use="workbench_hud_stats", fallback="skip")
+    screen_add(anchor="perk_cheats", use="workbench_perk_cheats", fallback="skip")
     screen_add(anchor="diary_tabs", use="workbench_diary_tab", fallback="skip")
     screen_add(anchor="diary_page", use="workbench_diary_pages", fallback="skip")
 
@@ -698,6 +847,69 @@ screen workbench_drawer_items:
         use workbench_one_button(b, (0, wb_y))
         $ wb_y += amount
 
+
+default workbench_last_place = None      # where the map was last shown
+default workbench_place_scenes = []      # labels still to play on arrival
+
+label workbench_place_check:
+    $ workbench._place_check()
+label workbench_place_next:
+    if workbench_place_scenes:
+        $ _wb_scene = workbench_place_scenes[0]
+        $ workbench_place_scenes = workbench_place_scenes[1:]
+        call expression _wb_scene
+        jump workbench_place_next
+    return
+
+screen workbench_hud_icon(wb_icon, wb_text, wb_tip, wb_action):
+    frame padding (0, 0) xysize (46, 46) background None:
+        imagebutton:
+            idle Transform(wb_icon, xysize=(46, 46), fit="contain")
+            hover Transform(wb_icon, xysize=(46, 46), fit="contain", matrixcolor=BrightnessMatrix(0.2))
+            tooltip wb_tip
+            hovered workbench.hud_tip_on(wb_tip)
+            action (wb_action or NullAction())
+        text workbench.q(wb_text) font "BRLNSB.TTF" size 24 color "#f7f7f7" align (1.0, 1.0)
+
+screen workbench_hud_stats():
+    $ wb_huds = workbench.visible_hud_stats()
+    if wb_huds:
+        hbox spacing 14:
+            for wb_icon, wb_text, wb_tip, wb_action in wb_huds[:workbench.HUD_SLOTS]:
+                use workbench_hud_icon(wb_icon, wb_text, wb_tip, wb_action)
+            if len(wb_huds) > workbench.HUD_SLOTS:
+                button:
+                    padding (0, 0)
+                    xysize (34, 46)
+                    background None
+                    tooltip "More stats from mods."
+                    hovered workbench.hud_tip_on("More stats from mods.")
+                    action ToggleScreen("workbench_hud_more")
+                    text "+" font "BRLNSB.TTF" size 42 color "#b23f73" hover_color "#e066a3" align (0.5, 0.5)
+
+screen workbench_hud_more():
+    zorder 50
+    $ wb_huds = workbench.visible_hud_stats()[workbench.HUD_SLOTS:]
+    if wb_huds and renpy.get_screen("right_menu"):
+        frame:
+            pos (1180, 58)
+            padding (16, 12)
+            background "#000000d0"
+            vbox spacing 8:
+                for wb_icon, wb_text, wb_tip, wb_action in wb_huds:
+                    hbox spacing 14:
+                        use workbench_hud_icon(wb_icon, wb_text, wb_tip, wb_action)
+                        text workbench.q(wb_tip) size 22 color "#f7f7f7" yalign 0.5
+
+screen workbench_perk_cheats():
+    $ wb_rows = workbench.visible_perk_cheats()
+    if wb_rows:
+        hbox box_wrap True spacing 20 xmaximum 1450:
+            for wb_name, wb_add, wb_remove, wb_can_add, wb_can_remove in wb_rows:
+                hbox:
+                    text workbench.q(wb_name) size 20
+                    textbutton "+" text_size 20 sensitive wb_can_add action wb_add
+                    textbutton "-" text_size 20 sensitive wb_can_remove action wb_remove
 
 default workbench_diary_page = None
 

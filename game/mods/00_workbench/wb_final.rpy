@@ -4,6 +4,7 @@
 init 9999 python in workbench:
     _install_time_hooks()
     _install_event_hook()
+    _install_place_hooks()
     apply_all()
     _install_clothes_layers()
     _install_scene_clothes()

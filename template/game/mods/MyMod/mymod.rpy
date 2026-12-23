@@ -75,6 +75,9 @@ init 100 python:
     # workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/tee_icon.png", "clothes/tee")
     #     add scene_look="item_top_19" so the game's scenes (dancing, jobs...) draw it like that top
     #     (pictures clothes/tee_base.png, tee_trim.png...; give it with wardrobe.take(workbench.get("mymod_tee")))
+    # workbench.hud_stat("images/water.png", "[mymod_water]", "Hydration.")      a stat in the top bar
+    # workbench.on_location_enter(my_function, where="loc_park")                 my_function(place, came_from)
+    # workbench.on_enable(my_function)                                           once per save: starting items...
     # workbench.hairstyle("mymod_braid", "Braid", "hair/braid", min_length=3)
     #     (pictures hair/braid_back_3.png, braid_back_4.png, braid_neck.png; the mirror at home cycles to it)
     #     hats and gloves too: "hat" (pictures hat_base.png, hat_back_base.png...), "gloves" (gloves_larm_down_base.png...)

@@ -20,7 +20,7 @@
 #   workbench.menu_edit(near, choice, ...)        -> change or hide a choice in a story menu
 #   workbench.menu_screen(near, screen)           -> draw a story menu with your own screen
 #   (helpers in wb_helpers.rpy: action_button, drawer_add, diary_stat, on_minute/hour/day, setting)
-#   workbench.on_label(fn) / on_load(fn) / on_start(fn) / on_disable(fn)
+#   workbench.on_label(fn) / on_load(fn) / on_start(fn) / on_enable(fn) / on_disable(fn)
 
 init -1000 python in workbench:
 
@@ -28,7 +28,7 @@ init -1000 python in workbench:
     import renpy
     import store
 
-    VERSION = "0.8.1-beta"
+    VERSION = "0.9.0-beta"
     CORE_ID = "00_workbench"
 
     # Folders inside game/ that belong to the game or the engine, never mods.
@@ -83,6 +83,7 @@ init -1000 python in workbench:
             self.hooks = []               # human readable lines: what this mod hooks into
             self.warnings = []            # human readable problems
             self.log = []
+            self.setup = []               # on_enable functions
             self.cleanup = []             # on_disable functions
             self.fresh = False            # found on disk after startup, not loaded yet
             self.removed = False          # folder deleted after startup
@@ -350,6 +351,17 @@ init -1000 python in workbench:
         """fn() runs when a new game starts."""
         mod = _caller_mod()
         renpy.config.start_callbacks.append(lambda: _safe(mod, fn))
+
+    def on_enable(fn):
+        """fn() runs once per save, the first time that save is played with
+        your mod: in a new game when the map first shows, in an older save
+        when it's loaded. Give starting items or change the save here.
+        Switching the mod off and on again runs it again (see on_disable)."""
+        mod = _caller_mod()
+        if mod is not None:
+            mod.setup.append(fn)
+            if len(mod.setup) == 1:
+                mod.hooks.append(u"sets itself up once in every save")
 
     def on_disable(fn):
         """fn() runs when the player switches your mod off while a game is loaded.
@@ -1002,6 +1014,7 @@ init -1000 python in workbench:
             if not want and in_game:
                 for fn in m.cleanup:
                     _safe(m, fn)
+                _forget_enabled(m.id)      # on_enable runs again next time
                 if "_purge_mod" in globals():
                     _purge_mod(m.id)       # its items and perks (wb_items.rpy)
             _set_files(m, want)

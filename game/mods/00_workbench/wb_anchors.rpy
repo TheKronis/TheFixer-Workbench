@@ -34,6 +34,12 @@ define workbench_anchors = {
     # style "workbench_hud_text" to look like the game's.
     "hud_date":           ("right_menu", {"text_prefix": ("[t.minute", "[currMinutes]")}, "after"),
 
+    # The top bar's stats, after the last one (intelligence): hud_stat.
+    "hud_stats":          ("right_menu", "right_menu_button_int", "after"),
+
+    # The perk cheat menu, under its close button: perk_cheat.
+    "perk_cheats":        ("perk_cheats_screen", {"keyword": ("action", 'Hide("perk_cheats_screen")')}, "after"),
+
     # Diary (qlog) tabs.
     "diary_bio":          ("qlog", "qlog_bio", "after"),
     "diary_stats":        ("qlog", "qlog_stats", "after"),

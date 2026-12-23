@@ -820,7 +820,7 @@ init -1000 python in workbench:
                     hair/braid_back_3.png: the part behind her, for length 3.
                     Parts: back (behind her) and neck (around her face and
                     neck); lengths 1-4, or no number for every length
-                    (hair/braid_neck.png). 554x980 like the body, drawn in
+                    (hair/braid_neck.png). 517x980 like the game's, drawn in
                     white/grey: the player's hair colour tints it.
         min_length: the shortest hair it can be done with (2 = past the ears)
         neck:       without neck pictures: "tied" (hair pulled back, like a
@@ -1427,11 +1427,42 @@ init -1000 python in workbench:
             _ensure_objects()
             _job_hire_at_start()
 
+    # -- on_enable -------------------------------------------------------------
+    # The save remembers which mods have set themselves up in it.
+
+    def _forget_enabled(mid):
+        store.workbench_enabled_mods = [i for i in store.workbench_enabled_mods if i != mid]
+
+    def _run_enable():
+        for mid in mod_order():
+            m = mods.get(mid)
+            if m is None or not m.enabled or not m.setup or mid in store.workbench_enabled_mods:
+                continue
+            store.workbench_enabled_mods = store.workbench_enabled_mods + [mid]
+            for fn in m.setup:
+                _safe(m, fn)
+
+    def _enable_after_load():
+        # Mods that are gone or off: forget them, so they set up again if they
+        # come back.
+        store.workbench_enabled_mods = [i for i in store.workbench_enabled_mods if i in mods and mods[i].enabled]
+        # A save made during the opening waits for the map: the game is still
+        # setting the player up.
+        if store.workbench_map_seen or getattr(getattr(store, "t", None), "day", 0) > 1:
+            _run_enable()
+
+    def _enable_track(name, abnormal):
+        if name in TRAVEL_LABELS and _game_ready():
+            store.workbench_map_seen = True
+            _run_enable()
+
     _label_fns.append((None, _content_track))
+    _label_fns.append((None, _enable_track))
     on_day(_restock_shops)
     renpy.config.after_load_callbacks.append(_content_after_load)
     renpy.config.after_load_callbacks.append(_content_after_load_jobs)
     renpy.config.after_load_callbacks.append(_hair_after_load)
+    renpy.config.after_load_callbacks.append(_enable_after_load)
     renpy.config.start_callbacks.append(lambda: _objects_ready.__setitem__(0, False))
 
 
@@ -1445,6 +1476,8 @@ screen workbench_location_tiles():
 
 
 default workbench_save_objects = None
+default workbench_enabled_mods = []
+default workbench_map_seen = False
 default workbench_job_id = None
 default workbench_shop_id = None
 

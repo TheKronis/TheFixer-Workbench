@@ -74,6 +74,24 @@ init 100 python:
 
 `value` is a string with `[variables]`, or a function returning the text.
 
+### `workbench.hud_stat(icon, value, tooltip, action=None, show=None)`
+
+A stat in the top bar, after the game's own (desire, mood, fitness...).
+
+```renpy
+default mymod_water = 80
+
+init 100 python:
+    workbench.hud_stat("images/water.png", "[mymod_water]", "Hydration.")
+```
+
+- `icon`: 46×46 (other sizes are scaled to fit), a path relative to your mod folder or an image name. It can be a function returning one, for an icon that changes with the value.
+- `value`: a string with `[variables]` or a function returning the text. Keep it to about three characters; it's drawn over the icon's corner like the game's.
+- `action`: optional, what a click does: a function, a label to jump to or an action (e.g. `workbench.open_diary_page("mymod_body")`).
+- `show`: a function; the stat only shows while it returns True.
+- The bar has room for two mod stats. When mods add more, the others are in a list behind a **+** next to them.
+- `icon`, `value` and `show` run on every redraw: only read variables in them, never change any.
+
 ### `workbench.diary_page(id, title, screen, show=None)`
 
 A page of your own in the diary. All mods' pages live under one **Mods** tab (a puzzle piece next to the game's tabs), with a row of page titles to switch between them.
@@ -111,6 +129,33 @@ init 100 python:
 - `on_day(fn)`: `fn(day)` once for **every** new day, also when days are skipped. `day` matches the game's `t.day`.
 
 Use these instead of wrapping `game_tick` and working out yourself whether an hour or day passed.
+
+### `workbench.on_location_enter(fn, where=None)` · `on_location_leave(fn, where=None)`
+
+Code that runs when the player arrives somewhere or has left a place, however she got there (walking, the bus, a story scene).
+
+```renpy
+default mymod_met_theo = False
+
+init 100 python:
+    def mymod_enter(place, came_from):
+        if not store.mymod_met_theo:
+            return "mymod_theo_waves"        # play this scene first
+
+    workbench.on_location_enter(mymod_enter, where="loc_park")
+    workbench.on_location_leave(lambda place, going_to: mymod_lock_up(), where="mymod_shed")
+
+label mymod_theo_waves:
+    $ mymod_met_theo = True
+    "Someone waves at me from the bench."
+    return
+```
+
+- `on_location_enter`: `fn(place, came_from)`; `on_location_leave`: `fn(place, going_to)`. All are location ids like `"loc_park"`.
+- `where`: one location id or a list; without it, every place.
+- Return a label's name to play a scene before the map shows. End that label with `return`.
+- They run when the map is about to show in the new place, leave before enter. A story scene that moves her through several places without showing the map only counts the last one.
+- Not for loading a save, or going back to the map in the same place.
 
 ### `workbench.setting(key, label, default, choices=None, minimum=None, maximum=None, step=1, description="")`
 
@@ -217,6 +262,28 @@ label mymod_cookie_action:
 ```
 
 Check it with `player.has_perk(mymod_sugar_rush)`; take it away with `player.remove_perk(mymod_sugar_rush)`.
+
+The perk cheat menu lists your perk by itself, like all the game's.
+
+### `workbench.perk_cheat(name, add, remove, active=None)`
+
+A row in the perk cheat menu with your own code behind **+** and **-**, for perks that need more than `add_perk` and `remove_perk`. No need to copy the menu's screen.
+
+```renpy
+init 100 python:
+    def mymod_addict_on():
+        store.mymod_debt = 100
+        player.add_perk(mymod_addict)
+
+    def mymod_addict_off():
+        store.mymod_debt = 0
+        player.remove_perk(mymod_addict)
+
+    workbench.perk_cheat("Gambling addict", mymod_addict_on, mymod_addict_off,
+                         active=lambda: player.has_perk(mymod_addict))
+```
+
+With `active`, only the button that makes sense can be clicked. If the perk was made with `workbench.perk` it's also in the game's own list below, where + and - skip your code.
 
 ### `workbench.location(id, name, district, entry, background, tile=None, outside=True, population=1, **kwargs)`
 
@@ -328,7 +395,7 @@ The game draws hair in three parts. Two of them change with the style, so those 
 | `hair/braid_back_3.png`, `_back_4.png` | Behind her: the braid itself, for hair length 3 and 4 |
 | `hair/braid_neck.png` | Around her face and neck, for every length (or `_neck_2.png`... per length) |
 
-- Lengths go 1 to 4 and hair grows a step about every 10 days; a number-less picture (`braid_back.png`) is for every length. 554×980 like the body, drawn in white/grey: the player's hair colour tints it.
+- Lengths go 1 to 4 and hair grows a step about every 10 days; a number-less picture (`braid_back.png`) is for every length. 517×980 like the game's hair pictures, drawn in white/grey: the player's hair colour tints it.
 - Without neck pictures she gets the game's tied-back hair, or with `neck="loose"` the loose hair of her length.
 - `min_length`: the mirror skips your style while her hair is shorter.
 - The fringe stays the game's (the mirror's other button).
@@ -592,6 +659,17 @@ Careful with values the story checks: `t.wkday` decides school days and shop hou
 ### `workbench.on_start(fn)`
 
 `fn()` runs when a new game starts.
+
+### `workbench.on_enable(fn)`
+
+`fn()` runs **once per save**, the first time that save is played with your mod: in a new game when the map first shows, in an older save right after it's loaded. For starting items, or anything else your mod sets up in the save.
+
+```renpy
+init 100 python:
+    workbench.on_enable(lambda: inv.take(mymod_phone))
+```
+
+It runs again after your mod was switched off and on, so it's the counterpart of `on_disable`: undo there what you do here. (For variables, a plain `default mymod_x = 0` is enough.)
 
 ### `workbench.on_disable(fn)`
 
