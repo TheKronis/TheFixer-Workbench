@@ -2,9 +2,11 @@
 
 ## 0.10.0-beta
 
+- Works with The Fixer 0.3.7.0 (Honey update, part 1).
 - `fringe`: new fringes at the mirror, with their shadow and a picture for the diary. Scenes draw a game fringe of your choice (`scene_look`), or your own (`scene_art`). Also `set_fringe`, `fringe_on`, `fringes`.
-- `accessory`: glasses, chokers, masks, earrings and navel rings for the vanity. Earrings are new to the game: the vanity gets a tab for them.
+- `accessory`: glasses, chokers, masks, earrings and navel rings for the vanity. Earrings get their own tab, and leave the tattoo parlour's piercings alone.
 - `scene`: a new scene picture from a folder of layers, matched to her skin, hair, fringe, clothes and accessories by file name.
+- `hairstyle`: `fringe=` for a style with a fringe of its own, `scene_art=` for your own back hair in scenes and the diary.
 - `export_hair_template` also exports the fringes.
 - Fix: a mod's `scene_art` could be hidden behind the scene's own fallback picture.
 

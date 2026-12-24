@@ -2,7 +2,7 @@
 
 A mod loader and modding SDK for **The Fixer** (Ren'Py 7.5).
 
-> **Beta.** Works with The Fixer 0.3.6.04 and 0.3.6.57. After a game update, `workbench.check_game()` in the console lists anything that moved. Expect rough edges; please report them in the Issues.
+> **Beta.** Works with The Fixer 0.3.6.04, 0.3.6.57 and 0.3.7.0. After a game update, `workbench.check_game()` in the console lists anything that moved. Expect rough edges; please report them in the Issues.
 
 - **For players:** a **MODS** button in the main menu. See every installed mod, switch them on and off without touching files, and get told when two mods step on each other.
 - **For modders:** hook into the game without copying its screens or code. Your mod keeps working next to other mods, and you get a clear message instead of a crash when a game update moves something.

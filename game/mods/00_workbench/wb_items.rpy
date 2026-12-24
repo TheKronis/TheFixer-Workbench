@@ -815,7 +815,8 @@ init -1000 python in workbench:
     HAIR_LAST_IN_CYCLE = "pig"
     _hairstyles = []           # [(id, info)] in the order mods made them
 
-    def hairstyle(id, name, art, min_length=2, neck="tied", scene_look="loose"):
+    def hairstyle(id, name, art, min_length=2, neck="tied", scene_look="loose",
+                  fringe=None, scene_art=None):
         """A new hairstyle, chosen at the mirror like the game's.
         name:       what the player sees ("My hair in a braid" style messages use it)
         art:        the start of your picture files, e.g. "hair/braid" for
@@ -830,6 +831,12 @@ init -1000 python in workbench:
         scene_look: the game's style it's drawn as in scenes and the diary's
                     picture of her, which have pictures only for the game's
                     styles: "loose", "pony", "bun" or "pig".
+        fringe:     the id of a workbench.fringe that belongs to this style:
+                    worn with it whatever fringe she has, and not offered at
+                    the mirror by itself.
+        scene_art:  your own back hair for scenes: {the game's picture name
+                    without style and length: your picture}. With _2, _3 and
+                    _4 versions of the file next to it, one per hair length.
         """
         mod = _caller_mod()
         id = _u(id)
@@ -855,8 +862,19 @@ init -1000 python in workbench:
         if scene_look not in ("loose", "pony", "bun", "pig"):
             warn(mod, u"hairstyle '%s': scene_look should be \"loose\", \"pony\", \"bun\" or \"pig\"." % id)
             scene_look = "loose"
+        cg = {}
+        for scene, pic in sorted((scene_art or {}).items()):
+            stem, ext = os.path.splitext(_u(pic))
+            for n in (0, 1, 2, 3, 4):               # 0: for every length
+                path = _resolve_path(mod, stem + (u"_%d" % n if n else u"") + ext)
+                if renpy.exports.loadable(path):
+                    image = u"workbench_hair_cg_%s_%s_%d" % (id, _u(scene), n)
+                    renpy.exports.image(image, path)
+                    cg[(_u(scene), n)] = image
+            if not any(k[0] == _u(scene) for k in cg):
+                warn(mod, u"hairstyle '%s': scene picture '%s' wasn't found." % (id, _u(pic)))
         _hairstyles.append((id, dict(mod=mod, name=name, files=files, min_length=int(min_length), neck=neck,
-                                     scene_look=scene_look)))
+                                     scene_look=scene_look, fringe=fringe, cg=cg)))
         if mod is not None:
             mod.hooks.append(u"adds the hairstyle \"%s\"" % _u(name))
         return id
@@ -899,6 +917,12 @@ init -1000 python in workbench:
         # picture for a new style and stops with "Not a displayable: None".)
         p = store.player
         real = p.hair_style
+        if args and real not in HAIR_GAME_STYLES:
+            for id, info in _hairstyles:
+                if id == real and (info["mod"] is None or info["mod"].enabled):
+                    for n in (p.hair_neck, 0):
+                        if (args[0], n) in info["cg"]:
+                            return info["cg"][(args[0], n)]
         look = _hair_scene_style()
         if look == real:
             return original(*args, **kwargs)

@@ -14,7 +14,7 @@
 
 init -1000 python in workbench:
 
-    TESTED_GAME_VERSION = "0.3.6.57"     # also checked: 0.3.6.04
+    TESTED_GAME_VERSION = "0.3.7.00"     # also checked: 0.3.6.04
 
     # name -> what Workbench uses it for
     GAME_SCREENS = {

@@ -79,14 +79,20 @@ init -1000 python in workbench:
 
     def fringes():
         """The mod fringes (ids), in the mirror's order."""
-        return [id for id, info in _fringes if info["mod"] is None or info["mod"].enabled]
+        own = set(style["fringe"] for sid, style in _hairstyles)
+        return [id for id, info in _fringes if id not in own and (info["mod"] is None or info["mod"].enabled)]
 
     def _fringe_now():
         """(id, info) of the mod fringe she wears, or None."""
         p = getattr(store, "player", None)
         want = getattr(p, "workbench_fringe", None)
-        if want is None or p.hair_style == "haven":
+        if p is None or p.hair_style == "haven":
             return None
+        for sid, style in _hairstyles:          # a hairstyle with a fringe of its own
+            if sid == p.hair_style and style["fringe"] and p.hair_fringe > 0:
+                for id, info in _fringes:
+                    if id == style["fringe"] and (info["mod"] is None or info["mod"].enabled):
+                        return id, info
         for id, info in _fringes:
             if id == want and (info["mod"] is None or info["mod"].enabled) and p.hair_fringe == info["look"]:
                 return id, info
@@ -123,7 +129,7 @@ init -1000 python in workbench:
 
         def cycle(original, *args, **kwargs):
             mine, now = fringes(), _fringe_now()
-            if now is not None:
+            if now is not None and now[0] in mine:
                 i = mine.index(now[0]) + 1
                 return set_fringe(mine[i] if i < len(mine) else 1)
             if mine and store.player.hair_fringe >= last:
@@ -176,7 +182,7 @@ init -1000 python in workbench:
         "glasses":   {"back": ("pc_glasses_back",), "front": ("pc_glasses_front",)},
         "choker":    {"front": ("choker_clasp_f_layered",)},
         "mask":      {"front": ("mask_facewrap_layer", "pc_glasses_front")},
-        "earring":   {"front": ("pc_face_cheek_stud", "pc_face_blush_layer")},
+        "earrings":  {"front": ("pc_face_cheek_stud", "pc_face_blush_layer")},
         "navelring": {"front": ("navelheart_layer",)},
     }
 
@@ -196,6 +202,8 @@ init -1000 python in workbench:
         She owns it once it's in the wardrobe: wardrobe.take(workbench.get(id)).
         Returns the item's name, item_<slot>_<number>."""
         mod = _caller_mod()
+        if slot == "earring":
+            slot = "earrings"       # see _install_earrings
         if slot not in ACC_PLACES:
             warn(mod, u"accessory '%s': slot '%s' isn't supported; use one of %s." % (id, slot, u", ".join(sorted(ACC_PLACES))))
             return None
@@ -275,18 +283,24 @@ init -1000 python in workbench:
                             warn(info["mod"], u"accessories: the game doesn't draw '%s' in this version." % slot)
                     continue
                 li.layers.insert(i + 1, LIm.ConditionGroup(conds))
-        if "earring" in used:
+        if "earrings" in used:
             _install_earrings(li)
 
     def _install_earrings(li):
-        """The game has the slot and its colours, but no earrings to wear:
-        0.3.6.57 draws plain studs for any number, and the vanity has no tab."""
+        """acc.earring is the lobe piercing the tattoo parlour sells, for good,
+        so mods' earrings get a slot of their own, acc.earrings, and a tab in
+        the vanity. While they're worn, the game's lobe stud isn't drawn."""
+        A = type(getattr(store, "acc", None)) if getattr(store, "acc", None) is not None else getattr(store, "Accessories", None)
+        if A is not None:           # on the class, so every save has them
+            for attr, value in (("earrings", 0), ("earrings_primary_colour", "silver"), ("earrings_secondary_colour", "silver")):
+                if not hasattr(A, attr):
+                    setattr(A, attr, value)
         for L in li.layers:
             for c in (getattr(L, "conditions", None) or []):
-                if _u(getattr(c, "condition", None) or u"").strip() == u"acc.earring":
-                    c.condition = u"acc.earring and acc.earring < 1000"
-        if not renpy.exports.has_image("button_wardrobe_tab_earring"):
-            renpy.exports.image("button_wardrobe_tab_earring", img("tab_earring.png"))
+                if _image_name(getattr(c, "image", None)) == "pc_face_ear_lobestud":
+                    c.condition = u"(%s) and not acc.earrings" % _u(c.condition)
+        if not renpy.exports.has_image("button_wardrobe_tab_earrings"):
+            renpy.exports.image("button_wardrobe_tab_earrings", img("tab_earring.png"))
         from renpy.sl2 import slast
         loc = ("workbench", 0)
         def find(node):
@@ -308,7 +322,7 @@ init -1000 python in workbench:
                 continue
             spot = find(sc.ast)
             if spot:
-                spot[0].insert(spot[1] + 1, _make_use(loc, "acc_screen_left_button", ['"earring"']))
+                spot[0].insert(spot[1] + 1, _make_use(loc, "acc_screen_left_button", ['"earrings"']))
                 _modified_screens.add((k[0], k[1], sc.ast.location))
                 done = True
         if not done:
@@ -323,7 +337,7 @@ init -1000 python in workbench:
     _scenes = []           # [(id, info)]
     # Bottom to top, unless the files start with numbers.
     SCENE_ORDER = ("bg", "back", "hair_back", "body", "socks", "pants", "bra", "bsuit", "bottom", "top",
-                   "outfit", "navelring", "coat", "gloves", "earring", "choker", "hair", "mask",
+                   "outfit", "navelring", "coat", "gloves", "earrings", "choker", "hair", "mask",
                    "glasses", "hair_front", "hat", "front", "frame")
 
     def scene(id, folder, when=None, frame=None):

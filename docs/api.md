@@ -379,7 +379,7 @@ label mymod_dogs_shift:
 - `hired`: `True` puts the job in the diary from the start. Otherwise the button shows up after `workbench.job_hire(id)`.
 - `workbench.job_quit(id)` ends the job; `workbench.job_shifts(id)` counts shifts worked (for promotions, a raise...).
 
-### `workbench.hairstyle(id, name, art, min_length=2, neck="tied", scene_look="loose")`
+### `workbench.hairstyle(id, name, art, min_length=2, neck="tied", scene_look="loose", fringe=None, scene_art=None)`
 
 A new hairstyle. The mirror at home cycles through the game's styles (loose, ponytail, bun, pigtails) and then the mods' ones.
 
@@ -400,6 +400,8 @@ The game draws hair in three parts. Two of them change with the style, so those 
 - `min_length`: the mirror skips your style while her hair is shorter.
 - The fringe is separate (the mirror's other button): see `workbench.fringe`.
 - `scene_look`: the diary's picture of her and about 36 scenes draw the back hair with their own pictures, which exist only for the game's styles. There your style is drawn as this one: `"loose"`, `"pony"`, `"bun"` or `"pig"`.
+- `fringe`: the id of a `workbench.fringe` that belongs to the style. She wears it with this style whatever her own fringe is, and the mirror doesn't offer it by itself.
+- `scene_art`: your own back hair for those scenes, by the game's picture name without style and length: `{"diary_bio_hair_back": "hair/braid_bio.png"}`. Put `braid_bio_2.png`, `_3` and `_4` next to it for each hair length, or just the one.
 - `workbench.set_hairstyle("mymod_braid")` does her hair from your code; `workbench.hairstyles()` lists the mod styles her hair is long enough for.
 - Outfits still pick their own style (sport: ponytail, swim and work: bun, home: loose); otherwise she wears the one last chosen at the mirror, yours included.
 - If your mod is removed, saves with your style go back to loose hair.
@@ -530,7 +532,7 @@ init 100 python:
     workbench.shop_add("shop_corner", "mymod_shades")
 ```
 
-- `slot`: `"glasses"`, `"choker"`, `"mask"`, `"earring"` or `"navelring"`. The game has no earrings to wear, so with a mod's the vanity's piercing page gets a tab for them.
+- `slot`: `"glasses"`, `"choker"`, `"mask"`, `"earring"` or `"navelring"`. The game only has the lobe stud from the tattoo parlour, so mods' earrings get their own tab on the vanity's piercing page (and `acc.earrings`); the stud comes back when they're taken off.
 - Pictures, 517×980 like the hair's: `acc/shades_base.png` (tinted with the first colour), `shades_trim.png` (the second colour, optional) and `shades_plain.png` (drawn as it is, under the other two: dark glass, for instance).
 - Glasses can have a part behind the front hair, for the arms: `shades_back_base.png`, `_back_trim`, `_back_plain`.
 - Navel rings can have a picture per belly size: `ring_base.png`, `ring_base_1.png` to `ring_base_3.png`.
