@@ -75,6 +75,9 @@ init 100 python:
     # workbench.clothes("mymod_tee", "top", "BAND TEE", "Faded.", "clothes/tee_icon.png", "clothes/tee")
     #     add scene_look="item_top_19" so the game's scenes (dancing, jobs...) draw it like that top
     #     (pictures clothes/tee_base.png, tee_trim.png...; give it with wardrobe.take(workbench.get("mymod_tee")))
+    # workbench.fringe("mymod_curtain", "Curtain bangs", "hair/curtain", scene_look=4)      curtain_front.png, curtain_shadow.png
+    # workbench.accessory("mymod_shades", "glasses", "SHADES", "Dark.", "images/shades.png", "acc/shades")
+    # workbench.scene("mymod_yoga", "scenes/yoga")      then: show mymod_yoga
     # workbench.hud_stat("images/water.png", "[mymod_water]", "Hydration.")      a stat in the top bar
     # workbench.on_location_enter(my_function, where="loc_park")                 my_function(place, came_from)
     # workbench.on_enable(my_function)                                           once per save: starting items...

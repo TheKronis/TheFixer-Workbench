@@ -82,6 +82,8 @@ init -1000 python in workbench:
     def get(oid):
         if oid in _clothes:
             oid = _clothes[oid]["item"]
+        elif oid in _accessories:
+            oid = _accessories[oid]["item"]
         return getattr(store, oid, None)
 
     def list_shops():
@@ -731,6 +733,10 @@ init -1000 python in workbench:
                 if look is None:
                     continue
                 pat = re.compile(r"\bc\.%s == %d\b" % (slot, look))
+                own = u"c.%s == %d" % (slot, num)
+                if any(_u(getattr(c, "condition", None) or u"") == own for L in d.layers for c in (getattr(L, "conditions", None) or [])):
+                    done.append(name)       # a mod's scene that has this piece's own picture
+                    continue
                 hit = False
                 for L in d.layers:
                     conds = getattr(L, "conditions", None) or []
@@ -790,12 +796,8 @@ init -1000 python in workbench:
         return best or any_layer
 
     def _insert_condition(layer, cond):
-        conds = layer.conditions
-        for i, c in enumerate(conds):
-            if getattr(c, "condition", None) is None:      # the layer's "else": stay before it
-                conds.insert(i, cond)
-                return
-        conds.append(cond)
+        # First: before the layer's "else", and a mod scene's "any top" picture.
+        layer.conditions.insert(0, cond)
 
     # -- hairstyles ---------------------------------------------------------------
     #
@@ -1022,7 +1024,8 @@ init -1000 python in workbench:
     def export_hair_template():
         """Copy the game's hair pictures into workbench_templates/hair/ next to
         the game's .exe, to draw a hairstyle over: back pictures (pc_hair_pony_*,
-        bun, pig: behind her) and neck pictures (pc_hair_loose_*, tied, pig).
+        bun, pig: behind her), neck pictures (pc_hair_loose_*, tied, pig), and
+        for a fringe pc_hair_fringe_*, their shadows and diary_bio_hair_front_*.
         Shift+O console."""
         out_dir = os.path.join(renpy.config.basedir, "workbench_templates", "hair")
         if not os.path.isdir(out_dir):
@@ -1030,7 +1033,7 @@ init -1000 python in workbench:
         done = []
         for f in renpy.exports.list_files():
             b = f.rsplit("/", 1)[-1]
-            if b.startswith("pc_hair_") and "fringe" not in b and b.lower().endswith((".png", ".webp")):
+            if b.startswith(("pc_hair_", "diary_bio_hair_front_")) and b.lower().endswith((".png", ".webp")):
                 with open(os.path.join(out_dir, b), "wb") as out:
                     out.write(renpy.exports.file(f).read())
                 done.append(b)
@@ -1070,6 +1073,9 @@ init -1000 python in workbench:
     def _undress(item):
         """Take a piece off every outfit that wears it."""
         slot = getattr(item, "clothes_tab", None)
+        worn = getattr(store, "acc", None)
+        if slot in ACC_PLACES and getattr(worn, slot, 0) == item.clothes_number:
+            setattr(worn, slot, 0)
         num = getattr(item, "clothes_number", None)
         if not slot or num is None:
             return

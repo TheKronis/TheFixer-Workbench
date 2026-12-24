@@ -49,6 +49,11 @@ init -1000 python in workbench:
         "clothing_alpha_transform": "workbench.clothes (see-through)",
         "top_primary_colour_transform": "workbench.clothes (colours)",
         "get_outfit_class": "workbench.clothes",
+        "hair_cycle_front": "workbench.fringe (the mirror)",
+        "get_hair_front_cg_filename": "workbench.fringe (the diary picture)",
+        "accessories_primary_colour_transform": "workbench.accessory (colours)",
+        "skin_base_colour_transform": "workbench.scene",
+        "hair_colour_transform": "workbench.scene",
     }
     GAME_LABELS = {
         "travel": "returning to the map after mod scenes",
@@ -69,6 +74,8 @@ init -1000 python in workbench:
         "action_arrow": "drawer tabs on mod buttons",
         "action_talk": "talk buttons of mod characters",
         "pc": "mod clothes (the player's picture)",
+        "pc_hair_fringe_layer": "workbench.fringe",
+        "pc_glasses_front": "workbench.accessory",
     }
     GAME_FILES = {
         "gui/bubble_speech.webp": "Ali's speech bubble",

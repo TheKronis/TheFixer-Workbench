@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0-beta
+
+- `fringe`: new fringes at the mirror, with their shadow and a picture for the diary. Scenes draw a game fringe of your choice (`scene_look`), or your own (`scene_art`). Also `set_fringe`, `fringe_on`, `fringes`.
+- `accessory`: glasses, chokers, masks, earrings and navel rings for the vanity. Earrings are new to the game: the vanity gets a tab for them.
+- `scene`: a new scene picture from a folder of layers, matched to her skin, hair, fringe, clothes and accessories by file name.
+- `export_hair_template` also exports the fringes.
+- Fix: a mod's `scene_art` could be hidden behind the scene's own fallback picture.
+
 ## 0.9.0-beta
 
 Suggested by Swiss:

@@ -398,12 +398,33 @@ The game draws hair in three parts. Two of them change with the style, so those 
 - Lengths go 1 to 4 and hair grows a step about every 10 days; a number-less picture (`braid_back.png`) is for every length. 517×980 like the game's hair pictures, drawn in white/grey: the player's hair colour tints it.
 - Without neck pictures she gets the game's tied-back hair, or with `neck="loose"` the loose hair of her length.
 - `min_length`: the mirror skips your style while her hair is shorter.
-- The fringe stays the game's (the mirror's other button).
+- The fringe is separate (the mirror's other button): see `workbench.fringe`.
 - `scene_look`: the diary's picture of her and about 36 scenes draw the back hair with their own pictures, which exist only for the game's styles. There your style is drawn as this one: `"loose"`, `"pony"`, `"bun"` or `"pig"`.
 - `workbench.set_hairstyle("mymod_braid")` does her hair from your code; `workbench.hairstyles()` lists the mod styles her hair is long enough for.
 - Outfits still pick their own style (sport: ponytail, swim and work: bun, home: loose); otherwise she wears the one last chosen at the mirror, yours included.
 - If your mod is removed, saves with your style go back to loose hair.
 - `workbench.export_hair_template()` in the console copies the game's hair pictures to draw over.
+
+### `workbench.fringe(id, name, art, scene_look=3, scene_art=None)`
+
+A new fringe. The mirror's fringe button goes through the game's six and then the mods' ones.
+
+```renpy
+init 100 python:
+    workbench.fringe("mymod_curtain", "Curtain bangs", "hair/curtain", scene_look=4)
+```
+
+| Picture | Size | What it is |
+|---|---|---|
+| `hair/curtain_front.png` | 517×980 | The fringe, white/grey: her hair colour tints it |
+| `hair/curtain_shadow.png` | 517×980 | Its shadow on her face, one flat white shape: tinted like her skin's shadows. Optional |
+| `hair/curtain_bio.png` | 596×1080 | For the diary's picture of her. Optional |
+
+- `scene_look`: the game's fringe (1-6) that scenes draw instead; there are some fifty scene pictures per fringe.
+- `scene_art`: your own picture for some of those: `{"sb_layblow_pc_hair_front": "hair/curtain_layblow.png"}`, by the game's picture name without the number.
+- `workbench.set_fringe("mymod_curtain")` sets it from code (a number sets a game fringe), `workbench.fringe_on(id)` tells whether she wears it, `workbench.fringes()` lists them.
+- Without your mod, a save goes on with the `scene_look` fringe.
+- `workbench.export_hair_template()` copies the game's pictures to draw over.
 
 ### `workbench.npc(id, first, last="", bio="", portrait=None, where=None, talk=None, group="other", colour="#ffffff", female=True, love=10, **kwargs)`
 
@@ -498,6 +519,62 @@ init 100 python:
 Switching the mod off takes the piece off every outfit, out of the wardrobe and out of the shops.
 
 Since 0.3.6.57 the game has its own way to draw clothes numbered 1000 or more (pictures named `<slot>_<number>_<part>_layer`); Workbench uses it there, and draws the pieces itself on older versions. The diary's body picture shows no clothes, so there's nothing to draw for it.
+
+### `workbench.accessory(id, slot, name, desc, icon, art, value=50, **flags)`
+
+Glasses, a choker, a mask, earrings or a navel ring for the vanity, dyed there like the game's.
+
+```renpy
+init 100 python:
+    workbench.accessory("mymod_shades", "glasses", "HEART SHADES", "Love is blind.", "images/shades_icon.png", "acc/shades", value=120)
+    workbench.shop_add("shop_corner", "mymod_shades")
+```
+
+- `slot`: `"glasses"`, `"choker"`, `"mask"`, `"earring"` or `"navelring"`. The game has no earrings to wear, so with a mod's the vanity's piercing page gets a tab for them.
+- Pictures, 517×980 like the hair's: `acc/shades_base.png` (tinted with the first colour), `shades_trim.png` (the second colour, optional) and `shades_plain.png` (drawn as it is, under the other two: dark glass, for instance).
+- Glasses can have a part behind the front hair, for the arms: `shades_back_base.png`, `_back_trim`, `_back_plain`.
+- Navel rings can have a picture per belly size: `ring_base.png`, `ring_base_1.png` to `ring_base_3.png`.
+- Give it with `wardrobe.take(workbench.get("mymod_shades"))`, or sell it in a shop. `flags` as in the game's items: `perverted`, `sexual`, `gagged`.
+- Scenes don't draw accessories, the game's neither, except scenes of your own.
+
+### `workbench.scene(id, folder, when=None, frame=None)`
+
+A whole new scene picture, built from a folder of layers. It shows the player as she is: her skin, hair, fringe, clothes and their colours.
+
+```renpy
+init 100 python:
+    workbench.scene("mymod_yoga", "scenes/yoga", when={"front_sweat": "player.tired > 60"}, frame="activity_sweep_frame")
+
+label mymod_yoga_class:
+    show mymod_yoga at truecenter
+    "Breathe in. Breathe out. Don't fall over."
+    hide mymod_yoga
+    return
+```
+
+All pictures are the same size (the game's scenes are 1100×1080), and the name says what each one is:
+
+| Name | What it is |
+|---|---|
+| `bg`, `bg_day`, `bg_night`, `bg_loc_park` | The background; the most exact one that fits is drawn |
+| `body_base`, `body_shad` | Her skin and its shadows, white: tinted with her skin colour |
+| `body_lines`, `body_face`, `body_...` | Drawn as they are, over the skin |
+| `top_10_base`, `top_10_trim` | Game top 10 (`item_top_10`), tinted with its two colours. Without `_base`/`_trim` it isn't tinted |
+| `top_mymod_tee_base` | A mod's clothes, by their id |
+| `top_base` | Any other top. Without it, a top you didn't draw isn't shown |
+| `bottom_...`, `outfit_...`, `socks_...`, `hat_...`, `glasses_...` | The same for every clothing and accessory slot |
+| `hair_back`, `hair_back_pony`, `hair_back_loose_4`, `hair_back_mymod_braid` | Hair behind her: any, a style, a style at a length, a mod's style |
+| `hair_front`, `hair_front_3`, `hair_front_mymod_curtain` | The fringe: any, a game one, a mod's |
+| `hair_...` (anything else) | Hair that's always there |
+| `front_...` | On top of everything, as it is |
+| `back_...` | Right above the background |
+| `frame` | The frame, last. Or use one of the game's with `frame=` |
+
+- From bottom to top: background, back, hair_back, body, underwear, clothes, hair, glasses, hair_front, hat, front, frame. To choose it yourself, start **every** name with a number: `10_bg`, `20_body_base`.
+- `when`: conditions for `body_`, `hair_`, `back_` and `front_` pictures: `{name: "expression" or function}`.
+- A minimal scene is `bg`, `body_base`, `body_shad`, `hair` and `outfit_base`: five pictures.
+- Other mods can add their clothes to your scene with `scene_art={"mymod_yoga": ...}`.
+- Names Workbench doesn't know are drawn on top and listed in the log.
 
 ### `workbench.random_event(label, weight, picker="generic", where=None)`
 

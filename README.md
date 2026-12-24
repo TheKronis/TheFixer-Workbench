@@ -43,6 +43,9 @@ init 100 python:
     workbench.diary_stat("Things done", "[mymod_count]")                  # a line in the diary
     workbench.diary_page("mymod_page", "My mod", "mymod_page_screen")     # a whole diary page
     workbench.hairstyle("mymod_braid", "Braid", "hair/braid")              # a hairstyle at the mirror
+    workbench.fringe("mymod_curtain", "Curtain bangs", "hair/curtain")     # a fringe at the mirror
+    workbench.accessory("mymod_shades", "glasses", "SHADES", "...", "images/shades.png", "acc/shades")
+    workbench.scene("mymod_yoga", "scenes/yoga")                           # a scene picture from a folder of layers
     workbench.on_day(mymod_new_day)                                       # code every new day
     MYMOD_PRICE = workbench.setting("price", "Price", 5, minimum=1)       # an option in the Mods screen
 
