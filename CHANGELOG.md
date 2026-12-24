@@ -7,7 +7,11 @@
 - `accessory`: glasses, chokers, masks, earrings and navel rings for the vanity. Earrings get their own tab, and leave the tattoo parlour's piercings alone.
 - `scene`: a new scene picture from a folder of layers, matched to her skin, hair, fringe, clothes and accessories by file name.
 - `hairstyle`: `fringe=` for a style with a fringe of its own, `scene_art=` for your own back hair in scenes and the diary.
+- `perk(..., when=fn)`: a perk she has exactly while your function says so.
+- `setting`: numbers with a wide range get a slider, and can be typed. Settings are now at the top of a mod's page, above what it changes.
+- `on_label`: return a label's name to go there instead.
 - `export_hair_template` also exports the fringes.
+- Fix: with a mod that brings its own perk cheat menu, `perk_cheat` rows of other mods showed in the corner of the screen.
 - Fix: a mod's `scene_art` could be hidden behind the scene's own fallback picture.
 
 ## 0.9.0-beta

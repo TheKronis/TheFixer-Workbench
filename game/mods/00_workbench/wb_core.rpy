@@ -340,7 +340,8 @@ init -1000 python in workbench:
     _load_fns = []
 
     def on_label(fn):
-        """fn(label_name, abnormal) runs whenever any label is reached."""
+        """fn(label_name, abnormal) runs whenever any label is reached.
+        Return another label's name to go there instead."""
         _label_fns.append((_caller_mod(), fn))
 
     def on_load(fn):
@@ -468,6 +469,8 @@ init -1000 python in workbench:
             return isinstance(node, slast.SLUse) and node.target == spec["use"]
         if isinstance(spec, dict) and "positional" in spec:
             return any((p or "").strip() == spec["positional"] for p in (getattr(node, "positional", None) or []))
+        if isinstance(spec, dict) and "loop" in spec:      # for ... in <this>
+            return isinstance(node, slast.SLFor) and _u(node.expression or "").strip() == spec["loop"]
         if isinstance(spec, dict) and "text_prefix" in spec:
             # A displayable (usually text) whose first argument starts with one
             # of these, e.g. the HUD's "[t.minute:0=2] [t.wkday]...".
@@ -863,8 +866,19 @@ init -1000 python in workbench:
             def label_callback(name, abnormal):
                 if base is not None:
                     base(name, abnormal)
+                went = None
                 for m, fn in _label_fns:
-                    _safe(m, fn, name, abnormal)
+                    to = _safe(m, fn, name, abnormal)
+                    if not isinstance(to, basestring) or to == name:
+                        continue
+                    if not renpy.exports.has_label(to):
+                        warn(m, u"on_label: there's no label '%s' to go to." % _u(to))
+                    elif went is None:          # the first mod decides
+                        went = to
+                if went is not None:
+                    context = renpy.game.context()
+                    context.next_node = renpy.game.script.lookup(went)
+                    context.abnormal = True
             renpy.config.label_callback = label_callback
 
         # Screens we modified must not be restored from Ren'Py's analysis cache,

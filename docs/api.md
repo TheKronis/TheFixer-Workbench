@@ -157,7 +157,7 @@ label mymod_theo_waves:
 - They run when the map is about to show in the new place, leave before enter. A story scene that moves her through several places without showing the map only counts the last one.
 - Not for loading a save, or going back to the map in the same place.
 
-### `workbench.setting(key, label, default, choices=None, minimum=None, maximum=None, step=1, description="")`
+### `workbench.setting(key, label, default, choices=None, minimum=None, maximum=None, step=1, description="", slider=None)`
 
 An option players change in the Mods screen, under your mod. Stored in persistent data, so it's the same in every save.
 
@@ -174,6 +174,8 @@ init 100 python:
 ```
 
 The control comes from `default`: `True`/`False` is an on/off box, a number gets `-` / `+` buttons (limited by `minimum`, `maximum`, `step`), and `choices` makes a value you click through. Read it with `.value`; a setting also works directly in an `if`.
+
+A number with a `minimum` and `maximum` more than 20 steps apart gets a slider, with the number next to it to click and type. `slider=True` or `False` decides it yourself.
 
 ---
 
@@ -247,7 +249,7 @@ init 100 python:
 
 Switching the mod off removes the shop; what the player bought stays theirs.
 
-### `workbench.perk(id, name, desc, icon, **kwargs)`
+### `workbench.perk(id, name, desc, icon, when=None, **kwargs)`
 
 A new perk. Keyword arguments go to the game's `PerkClass` (`desire_add=...`, `mood_multi=...` and so on).
 
@@ -262,6 +264,15 @@ label mymod_cookie_action:
 ```
 
 Check it with `player.has_perk(mymod_sugar_rush)`; take it away with `player.remove_perk(mymod_sugar_rush)`.
+
+For a perk that depends on something, give it a `when`: she has it exactly while the function returns `True`, and Workbench gives and takes it.
+
+```renpy
+    workbench.perk("mymod_hungry", "Hungry", "Eat something.", "images/perk_hungry.png",
+                   when=lambda: player.hunger <= 5, mood_add=-5)
+```
+
+Keep `when` quick, and don't change anything in it: it runs all the time. Adding or removing such a perk in the cheat menu doesn't last, so use `perk_cheat` to change what it depends on.
 
 The perk cheat menu lists your perk by itself, like all the game's.
 
@@ -615,7 +626,7 @@ screen mymod_tile():
 ```
 
 - `anchor`: a named spot from [Anchors](anchors.md). Prefer this; anchors are kept up to date when the game changes.
-- `screen` + `after` / `before`: a spot by hand. The name of a screen the target screen `use`s (`after="qlog_stats"`), or `dict(keyword=("auto", "patreon_%s"))` to match an element by one of its properties. `workbench.dump_screen()` shows you both.
+- `screen` + `after` / `before`: a spot by hand. The name of a screen the target screen `use`s (`after="qlog_stats"`), or `dict(keyword=("auto", "patreon_%s"))` to match an element by one of its properties, or `dict(loop="perk_list")` for the `for ... in perk_list`. `workbench.dump_screen()` shows you both.
 - `before="start"`: your screen goes first in the target screen, so the rest of it is drawn on top. Multiplayer uses this to put other players in the room under the action bar.
 - `args`: Python expressions (as strings) passed to your screen: `args=["loc_cur"]`.
 - `fallback`: if the spot isn't found, `"end"` adds your screen at the end of the target screen, `"skip"` adds nothing. Either way it's logged.
@@ -688,7 +699,7 @@ Every jump and call to `label` goes to `replacement` instead. This replaces a wh
 
 ### `workbench.on_label(fn)`
 
-`fn(label_name, abnormal)` runs whenever any label is reached. Use this instead of setting `config.label_callback`: the game uses that callback too.
+`fn(label_name, abnormal)` runs whenever any label is reached. Return another label's name to go there instead, before anything in the first one happens: `return "mymod_too_tired"`. If several mods do, the first one decides. Use this instead of setting `config.label_callback`: the game uses that callback too.
 
 ---
 

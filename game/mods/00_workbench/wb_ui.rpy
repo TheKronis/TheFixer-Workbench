@@ -292,15 +292,6 @@ screen workbench_mods():
                 null height 16
                 text "Switched off." style "workbench_heading" size 28
                 text "Switch it on and press APPLY to see what it changes." style "workbench_body" size 20
-            elif wb_sel.hooks:
-                null height 16
-                text "What it changes" style "workbench_heading"
-                for h in wb_sel.hooks:
-                    text workbench.q(u"·  " + h) style "workbench_body" size 20
-            elif not wb_sel.core:
-                null height 16
-                text "What it changes" style "workbench_heading"
-                text "Only adds its own content." style "workbench_body" size 20
             if wb_sel.settings and wb_sel.enabled:
                 null height 16
                 text "Settings" style "workbench_heading"
@@ -316,10 +307,36 @@ screen workbench_mods():
                                 textbutton "-" style "workbench_link" text_style "workbench_link_text" text_size 30 action Function(st.nudge, -1)
                                 text workbench.q(st.value) style "workbench_body" min_width 60 text_align 0.5 yalign 0.5
                                 textbutton "+" style "workbench_link" text_style "workbench_link_text" text_size 30 action Function(st.nudge, 1)
+                        elif st.kind == "slider":
+                            $ wb_typed = st.typed()
+                            button:
+                                xysize (90, 36)
+                                padding (4, 0)
+                                yalign 0.5
+                                background Solid("#ffffff14")
+                                hover_background Solid("#e066a355")
+                                selected_background Solid("#ffffff40")
+                                selected renpy.get_editable_input_value() == (wb_typed, True)
+                                action Function(wb_typed.start)
+                                input value wb_typed allow "-.0123456789" length 8 size 22 color "#ffffff" align (0.5, 0.5)
                         else:
                             textbutton workbench.q(st.value) style "workbench_link" text_style "workbench_link_text" yalign 0.5 action Function(st.cycle)
+                    if st.kind == "slider":
+                        bar value st.slide():
+                            xysize (480, 20)
+                            left_bar Solid("#e066a3")
+                            right_bar Solid("#584759")
+                            thumb Solid("#ffffff", xsize=12, ysize=20)
+                            thumb_offset 0
+                            left_gutter 0
+                            right_gutter 0
                     if st.description:
                         text workbench.q(st.description) style "workbench_dim"
+            if wb_sel.enabled and not wb_sel.fresh and not wb_sel.removed and (wb_sel.hooks or not wb_sel.core):
+                null height 16
+                text "What it changes" style "workbench_heading"
+                for h in wb_sel.hooks or [None]:
+                    text (workbench.q(u"·  " + h) if h else "Only adds its own content.") style "workbench_body" size 20
 
     # The stripe goes on top, like in the diary.
     add "diary_ui_frame"

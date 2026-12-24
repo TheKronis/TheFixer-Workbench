@@ -621,6 +621,7 @@ init -1000 python in workbench:
         across all saves."""
 
         def __init__(self, mod, key, label, default, kind, choices, minimum, maximum, step, description):
+            self._typed = None
             self.mod = mod
             self.key = key
             self.label = label
@@ -670,11 +671,56 @@ init -1000 python in workbench:
             self._store().pop(self.key, None)
             renpy.exports.restart_interaction()
 
-    def setting(key, label, default, choices=None, minimum=None, maximum=None, step=1, description=u""):
+        def slide(self):
+            """The slider's bar."""
+            whole = not any(isinstance(n, float) for n in (self.default, self.minimum, self.maximum, self.step))
+            return store.FieldValue(self, "value", self.maximum - self.minimum, offset=self.minimum,
+                                    step=self.step, force_step=whole, action=store.DisableAllInputValues())
+
+        def typed(self):
+            """The slider's number, to type in."""
+            if self._typed is None:
+                self._typed = _TypedSetting(self)
+            return self._typed
+
+    class _TypedSetting(store.InputValue):
+        default = False
+
+        def __init__(self, st):
+            self.st = st
+            self.text = None        # what's being typed; None: show the value
+
+        def get_text(self):
+            active = renpy.exports.get_editable_input_value() == (self, True)
+            if not active:
+                self.text = None
+            return _u(self.st.value) if self.text is None else self.text
+
+        def set_text(self, text):
+            self.text = text
+            try:
+                v = float(text) if isinstance(self.st.default, float) else int(text)
+            except ValueError:          # empty, "-", "1.": not a number yet
+                return
+            if self.st.minimum <= v <= self.st.maximum:
+                self.st.value = v
+
+        def enter(self):
+            self.text = None
+            self.Disable()()
+
+        def start(self):
+            self.Enable()()
+            self.text = u""             # typing replaces the number
+            renpy.exports.restart_interaction()
+
+    def setting(key, label, default, choices=None, minimum=None, maximum=None, step=1, description=u"", slider=None):
         """Declare an option for your mod. It appears in the Mods screen when
         your mod is selected. The kind is picked from `default`:
           True/False          -> an on/off box
-          a number            -> - value + buttons (use minimum, maximum, step)
+          a number            -> - value + buttons (use minimum, maximum, step),
+                                 or a slider you can also type in: slider=True,
+                                 or by itself with more than 20 steps
           anything + choices  -> click to cycle through `choices`
         Returns a Setting; read it with `.value`."""
         mod = _caller_mod()
@@ -684,6 +730,11 @@ init -1000 python in workbench:
             kind = "toggle"
         elif isinstance(default, (int, float)):
             kind = "number"
+            if minimum is not None and maximum is not None and maximum > minimum:
+                if slider or (slider is None and (maximum - minimum) / float(step or 1) > 20):
+                    kind = "slider"
+            elif slider:
+                warn(mod, u"setting '%s': a slider needs minimum= and maximum=." % _u(key))
         else:
             kind = "choice"
             choices = [default]
@@ -904,7 +955,7 @@ screen workbench_hud_more():
 screen workbench_perk_cheats():
     $ wb_rows = workbench.visible_perk_cheats()
     if wb_rows:
-        hbox box_wrap True spacing 20 xmaximum 1450:
+        vbox:
             for wb_name, wb_add, wb_remove, wb_can_add, wb_can_remove in wb_rows:
                 hbox:
                     text workbench.q(wb_name) size 20

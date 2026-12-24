@@ -67,11 +67,40 @@ init -1000 python in workbench:
         if mod is not None:
             mod.hooks.append(u"sells '%s' in %s" % (item_id, shop))
 
-    def perk(id, name, desc, icon, **kwargs):
+    _auto_perks = []        # [mod, perk id, when]
+
+    def _sync_perks():
+        """Give or take the perks that have a when=."""
+        p = getattr(store, "player", None)
+        if not _auto_perks or getattr(store, "main_menu", False) or not _game_ready() or not hasattr(p, "perk_list"):
+            return
+        for entry in list(_auto_perks):
+            mod, oid, when = entry
+            it = getattr(store, oid, None)
+            if it is None or (mod is not None and not mod.enabled):
+                continue
+            try:
+                on = bool(when())
+            except Exception:
+                _auto_perks.remove(entry)       # once is enough: this runs all the time
+                warn(mod, u"perk '%s': when= failed, so it's no longer checked (see workbench_log.txt)." % oid)
+                log(_u(traceback.format_exc()), mod)
+                continue
+            if on and it not in p.perk_list:
+                p.add_perk(it, check=False)
+            elif not on and it in p.perk_list:
+                p.remove_perk(it, check=False)
+                if getattr(store, "selected_perk", None) is it:
+                    store.selected_perk = None
+
+    def perk(id, name, desc, icon, when=None, **kwargs):
         """A new perk. Give it with player.add_perk(store.<id>), check with
         player.has_perk(store.<id>). Keyword arguments go to the game's
-        PerkClass (desire_add=..., mood_multi=..., and so on)."""
+        PerkClass (desire_add=..., mood_multi=..., and so on).
+        when:  a function; she has the perk exactly while it returns True."""
         mod = _caller_mod()
+        if when is not None:
+            _auto_perks.append([mod, id, when])
         def factory():
             return store.PerkClass(name, desc, id, **kwargs)
         _register_object(mod, id, "perk", factory, icon)
@@ -1493,6 +1522,7 @@ init -1000 python in workbench:
     renpy.config.after_load_callbacks.append(_content_after_load_jobs)
     renpy.config.after_load_callbacks.append(_hair_after_load)
     renpy.config.after_load_callbacks.append(_enable_after_load)
+    renpy.config.interact_callbacks.append(_sync_perks)
     renpy.config.start_callbacks.append(lambda: _objects_ready.__setitem__(0, False))
 
 

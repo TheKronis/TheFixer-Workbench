@@ -37,8 +37,9 @@ define workbench_anchors = {
     # The top bar's stats, after the last one (intelligence): hud_stat.
     "hud_stats":          ("right_menu", "right_menu_button_int", "after"),
 
-    # The perk cheat menu, under its close button: perk_cheat.
-    "perk_cheats":        ("perk_cheats_screen", {"keyword": ("action", 'Hide("perk_cheats_screen")')}, "after"),
+    # The perk cheat menu, before the game's list of perks: perk_cheat. The
+    # loop is also there in mods' own versions of this screen (Swiss Food).
+    "perk_cheats":        ("perk_cheats_screen", {"loop": "perk_list"}, "before"),
 
     # Diary (qlog) tabs.
     "diary_bio":          ("qlog", "qlog_bio", "after"),

@@ -18,7 +18,7 @@ Anchors are the only part of Workbench that knows the game's screen names. When 
 | `travel_locations` | After the row of location tiles (Bus stop, Kitchen...). | Extra location tiles |
 | `hud_date` | The minutes and date in the top bar ("37 Monday 24 Winter", after the hour and ":"). Use with `screen_replace`. | Your own calendar or date format |
 | `hud_stats` | The top bar, after the last stat (intelligence). | Workbench's mod stats; use `workbench.hud_stat` |
-| `perk_cheats` | The perk cheat menu, under its close button. | Use `workbench.perk_cheat` |
+| `perk_cheats` | The perk cheat menu, before the game's perks. | Use `workbench.perk_cheat` |
 | `main_menu_buttons` | The main menu / game menu button list, after Patreon. | Menu entries (Workbench's MODS button lives here) |
 | `diary_bio` | Diary, bio page. | Text about the character |
 | `diary_stats` | Diary, stats page. | Your own counters |
