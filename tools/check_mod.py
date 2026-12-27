@@ -217,7 +217,7 @@ def check(folder):
             key = m.group(1)
             line = src.count("\n", 0, m.start()) + 1
             if key == "label_callback":
-                r.add(ERR, "%s:%d" % (rel, line), "sets config.label_callback. The game uses it too; this breaks the game. Use workbench.on_label(fn).")
+                r.add(ERR, "%s:%d" % (rel, line), "sets config.label_callback. The game and other mods use it too, and lose theirs. Use workbench.on_label(fn).")
             elif key in LIST_CALLBACKS:
                 r.add(ERR, "%s:%d" % (rel, line), "assigns config.%s, which throws away the game's and other mods' entries. Use config.%s.append(...)." % (key, key))
 

@@ -6,6 +6,10 @@ Suggested by Swiss:
 
 - The menu's buttons (New Game, Load, Options...) work while the Mods screen is open, and **MODS** closes it again.
 
+Fixes:
+
+- A mod that sets `config.label_callback` itself no longer breaks the game's own use of it, so it isn't marked "Needs a look" for that anymore. Only two such mods together still are.
+
 ## 0.10.0-beta
 
 - Works with The Fixer 0.3.7.0 (Honey update, part 1).

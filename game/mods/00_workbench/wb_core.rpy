@@ -861,11 +861,15 @@ init -1000 python in workbench:
         applied = True
 
         # Chain label callbacks on top of whatever the game (and old-style mods) set.
-        if _label_fns:
-            base = renpy.config.label_callback
+        base = renpy.config.label_callback
+        if _label_fns or base is not getattr(store, "label_callback", None):
             def label_callback(name, abnormal):
                 if base is not None:
                     base(name, abnormal)
+                # The game's own callback does just this. A mod that set
+                # config.label_callback itself may have thrown it away.
+                if hasattr(store, "last_label"):
+                    store.last_label = name
                 went = None
                 for m, fn in _label_fns:
                     to = _safe(m, fn, name, abnormal)

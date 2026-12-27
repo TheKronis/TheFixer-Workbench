@@ -87,6 +87,7 @@ init -1000 python in workbench:
             elif k == "mod" and not m.core:
                 mod_sources.setdefault(m, []).append(src)
 
+        label_setters = []      # (mod, keeps the one that was there before)
         replacers = {}   # function name -> [mods that replace it without chaining]
         for m, sources in mod_sources.items():
             src = u"\n".join(sources)
@@ -110,9 +111,20 @@ init -1000 python in workbench:
                 else:
                     m.hooks.append(u"patches %s.%s" % (cls, attr))
             if re.search(r"^\s*config\.label_callback\s*=", src, re.M):
-                warn(m, u"Sets config.label_callback directly. The game uses it too (to remember the last label), so this breaks that. Use workbench.on_label() instead.")
+                m.hooks.append(u"runs code at every label (config.label_callback)")
+                label_setters.append((m, len(re.findall(r"config\.label_callback\b(?!\s*=[^=])", src)) > 0))
             if "renpy.display.screen.screens" in src or "renpy.game.script" in src:
                 m.hooks.append(u"edits Ren'Py internals directly")
+
+        # The game's own callback is safe (see on_label in wb_core), but of two
+        # mods that both set it, one can lose its code.
+        if len(label_setters) > 1:
+            for m, keeps in label_setters:
+                if not keeps:
+                    msg = u"Sets config.label_callback, and so does %s. One of them may not work fully. For the mod's author: use workbench.on_label() instead." % (
+                        u", ".join(x.name for x, k in label_setters if x is not m))
+                    warn(m, msg)
+                    report.append(("warn", u"%s: %s" % (m.name, msg)))
 
         for name, ms in replacers.items():
             if len(ms) > 1:
