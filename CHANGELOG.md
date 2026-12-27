@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1-beta
+
+Suggested by Swiss:
+
+- The menu's buttons (New Game, Load, Options...) work while the Mods screen is open, and **MODS** closes it again.
+
 ## 0.10.0-beta
 
 - Works with The Fixer 0.3.7.0 (Honey update, part 1).
